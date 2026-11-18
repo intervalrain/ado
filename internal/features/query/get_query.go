@@ -55,10 +55,20 @@ func (h *GetQueryHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wri
 		return fmt.Errorf("run query: %w", err)
 	}
 
-	if r.JSON {
+	return Render(h.client, result, r.JSON, w)
+}
+
+// Render prints the work items of a query result as the `ado query` table, or
+// as JSON. Other commands that produce work item refs (e.g. search) reuse it.
+func Render(client *api.Client, result *api.QueryResult, asJSON bool, w io.Writer) error {
+	h := &GetQueryHandler{client: client}
+	if asJSON {
 		return h.writeJSON(result, w)
 	}
+	return h.writeTable(result, w)
+}
 
+func (h *GetQueryHandler) writeTable(result *api.QueryResult, w io.Writer) error {
 	// Collect all rows
 	headers := row{"Tags", "ID", "Type", "State", "Title", "Assigned To", "Estimate", "Remaining"}
 	rows := []row{headers}

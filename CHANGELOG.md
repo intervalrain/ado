@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado search [term...]` finds work items across the whole project by title or tag, with `-t/--type`, `-s/--state`, `--tag`, `--mine`, `--since`, `--top` and `--json`; output matches `ado query`.
 - `ado new -t feature` creates Feature work items (also in the TUI create form).
 - `ado update` sets the parent (`--parent`, replacing an existing one; `0` unlinks), assignee (`--assign`), `--area`, `--iteration`, and adds discussion comments (`--comment`).
 - `ado pr --comment <id> -d "<markdown>"` posts one active comment thread on a PR, looked up by ID across the project (works from any directory).

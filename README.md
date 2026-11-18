@@ -122,6 +122,27 @@ ado show 1234 --json
 |------|------|
 | `--json` | 以 JSON 輸出 |
 
+#### `ado search [term...]` — 搜尋整個專案的工作項目
+
+不受已存 query 範圍限制，在整個專案依標題或標籤搜尋（不分大小寫的子字串比對）；多個 term 以 OR 組合，其餘篩選條件以 AND 組合，依最近變更排序。
+
+```bash
+ado search sensorId "FP-113"
+ado search "data type" -t story,feature --since 2026-09-01
+ado search --tag ROS2-Bridge -t story -s New,Active
+ado search shadow --mine --json
+```
+
+| 旗標 | 說明 |
+|------|------|
+| `-t, --type` | 類型，可逗號分隔或重複（名稱同 `ado new -t`） |
+| `-s, --state` | 狀態，例如 `New,Active` |
+| `--tag` | 必須含此標籤（可重複） |
+| `--mine` | 只列指派給我的 |
+| `--since` | 建立日期 ≥ `YYYY-MM-DD` |
+| `--top` | 最多筆數（預設 50） |
+| `--json` | 以 JSON 輸出 |
+
 #### `ado new <title>` — 建立工作項目
 
 ```bash
@@ -596,6 +617,27 @@ ado show 1234 --json
 
 | Flag | Description |
 |------|-------------|
+| `--json` | Output as JSON |
+
+#### `ado search [term...]` — Find work items across the project
+
+Search the whole project, not only your saved queries, by title or tag (case-insensitive substring). Several terms are ORed; filters are ANDed; newest change first.
+
+```bash
+ado search sensorId "FP-113"
+ado search "data type" -t story,feature --since 2026-09-01
+ado search --tag ROS2-Bridge -t story -s New,Active
+ado search shadow --mine --json
+```
+
+| Flag | Description |
+|------|-------------|
+| `-t, --type` | Types, comma-separated or repeated (same names as `ado new -t`) |
+| `-s, --state` | States, e.g. `New,Active` |
+| `--tag` | Require this tag (repeatable) |
+| `--mine` | Only items assigned to me |
+| `--since` | Created on or after `YYYY-MM-DD` |
+| `--top` | Maximum results (default 50) |
 | `--json` | Output as JSON |
 
 #### `ado new <title>` — Create a work item
