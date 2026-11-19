@@ -144,3 +144,16 @@ func TestBuildPatch_LinkPRAlreadyLinkedIsNoOp(t *testing.T) {
 		t.Fatalf("want no ops, got %+v", ops)
 	}
 }
+
+func TestBuildPatch_ReproSteps(t *testing.T) {
+	ops, changed, err := buildPatch(&UpdateWorkItemRequest{ID: 1, ReproSteps: ptr("<p>steps</p>")}, nil, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 1 || ops[0].Path != "/fields/Microsoft.VSTS.TCM.ReproSteps" || ops[0].Value != "<p>steps</p>" {
+		t.Fatalf("want one ReproSteps op, got %+v", ops)
+	}
+	if strings.Join(changed, ",") != "ReproSteps" {
+		t.Errorf("changed = %v", changed)
+	}
+}

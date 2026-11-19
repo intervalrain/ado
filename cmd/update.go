@@ -15,6 +15,7 @@ var (
 	updateState     string
 	updateTags      string
 	updateDesc      string
+	updateRepro     string
 	updateEstimate  float64
 	updateRemaining float64
 	updateAssign    string
@@ -63,6 +64,9 @@ Examples:
 		if cmd.Flags().Changed("desc") {
 			req.Description = &updateDesc
 		}
+		if cmd.Flags().Changed("repro") {
+			req.ReproSteps = &updateRepro
+		}
 		if cmd.Flags().Changed("est") {
 			req.Estimate = &updateEstimate
 		}
@@ -103,6 +107,7 @@ func init() {
 	updateCmd.Flags().StringVarP(&updateState, "state", "s", "", "new state (e.g. New, Active, Closed)")
 	updateCmd.Flags().StringVar(&updateTags, "tags", "", "tags (semicolon-separated; replaces existing)")
 	updateCmd.Flags().StringVarP(&updateDesc, "desc", "d", "", "description (HTML or plain text; replaces existing)")
+	updateCmd.Flags().StringVar(&updateRepro, "repro", "", "bug repro steps (HTML or plain text; replaces existing)")
 	updateCmd.Flags().Float64VarP(&updateEstimate, "est", "e", 0, "original estimate (hours)")
 	updateCmd.Flags().Float64Var(&updateRemaining, "remaining", 0, "remaining work (hours)")
 	updateCmd.Flags().StringVarP(&updateAssign, "assign", "a", "", `assignee (display name or email; "" unassigns)`)

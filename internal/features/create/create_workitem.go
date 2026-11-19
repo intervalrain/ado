@@ -15,6 +15,7 @@ type CreateWorkItemRequest struct {
 	Title       string
 	Type        string
 	Description string
+	ReproSteps  string // Bug: Microsoft.VSTS.TCM.ReproSteps (the field the Bug form shows)
 	Estimate    float64
 	Tags        string
 	ParentID    int
@@ -33,24 +34,7 @@ func NewCreateWorkItemHandler(client *api.Client) *CreateWorkItemHandler {
 func (h *CreateWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
 	r := req.(*CreateWorkItemRequest)
 
-	ops := []api.PatchOp{
-		{Op: "add", Path: "/fields/System.Title", Value: r.Title},
-	}
-
-	if r.Tags != "" {
-		ops = append(ops, api.PatchOp{Op: "add", Path: "/fields/System.Tags", Value: r.Tags})
-	}
-
-	if r.Description != "" {
-		ops = append(ops, api.PatchOp{Op: "add", Path: "/fields/System.Description", Value: r.Description})
-	}
-
-	if r.Estimate > 0 {
-		ops = append(ops,
-			api.PatchOp{Op: "add", Path: "/fields/Microsoft.VSTS.Scheduling.OriginalEstimate", Value: r.Estimate},
-			api.PatchOp{Op: "add", Path: "/fields/Microsoft.VSTS.Scheduling.RemainingWork", Value: r.Estimate},
-		)
-	}
+	ops := fieldOps(r)
 
 	// Set current iteration if team is configured
 	if iterPath, err := h.client.GetCurrentIteration(); err == nil {
@@ -87,4 +71,27 @@ func (h *CreateWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w 
 		fmt.Fprintf(w, "Created %s #%d: %s\n", r.Type, wi.ID, wi.Fields.Title)
 	}
 	return nil
+}
+
+// fieldOps builds the field ops that come from the request alone (no API lookups).
+func fieldOps(r *CreateWorkItemRequest) []api.PatchOp {
+	ops := []api.PatchOp{
+		{Op: "add", Path: "/fields/System.Title", Value: r.Title},
+	}
+	if r.Tags != "" {
+		ops = append(ops, api.PatchOp{Op: "add", Path: "/fields/System.Tags", Value: r.Tags})
+	}
+	if r.Description != "" {
+		ops = append(ops, api.PatchOp{Op: "add", Path: "/fields/System.Description", Value: r.Description})
+	}
+	if r.ReproSteps != "" {
+		ops = append(ops, api.PatchOp{Op: "add", Path: "/fields/Microsoft.VSTS.TCM.ReproSteps", Value: r.ReproSteps})
+	}
+	if r.Estimate > 0 {
+		ops = append(ops,
+			api.PatchOp{Op: "add", Path: "/fields/Microsoft.VSTS.Scheduling.OriginalEstimate", Value: r.Estimate},
+			api.PatchOp{Op: "add", Path: "/fields/Microsoft.VSTS.Scheduling.RemainingWork", Value: r.Estimate},
+		)
+	}
+	return ops
 }

@@ -23,6 +23,7 @@ type UpdateWorkItemRequest struct {
 	State       *string
 	Tags        *string
 	Description *string
+	ReproSteps  *string
 	Estimate    *float64
 	Remaining   *float64
 	AssignedTo  *string // "" unassigns
@@ -132,6 +133,9 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 	}
 	if r.Description != nil {
 		field("System.Description", *r.Description, "Description")
+	}
+	if r.ReproSteps != nil {
+		field("Microsoft.VSTS.TCM.ReproSteps", *r.ReproSteps, "ReproSteps")
 	}
 	if r.Estimate != nil {
 		field("Microsoft.VSTS.Scheduling.OriginalEstimate", *r.Estimate, "Estimate")

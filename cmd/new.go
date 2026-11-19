@@ -13,6 +13,7 @@ import (
 var (
 	newType     string
 	newDesc     string
+	newRepro    string
 	newEstimate float64
 	newTags     string
 	newParent   int
@@ -38,7 +39,8 @@ Examples:
   ado new "Fix login bug"
   ado new "Add feature" --type bug
   ado new "Remote command" --type feature --parent 44187
-  ado new "Implement API" --desc "REST API for users" --est 8`,
+  ado new "Implement API" --desc "REST API for users" --est 8
+  ado new "[DM] Wrong reason code" -t bug --repro "$(cat repro.html)"`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		title := strings.Join(args, " ")
@@ -52,6 +54,7 @@ Examples:
 			Title:       title,
 			Type:        wiType,
 			Description: newDesc,
+			ReproSteps:  newRepro,
 			Estimate:    newEstimate,
 			Tags:        newTags,
 			ParentID:    newParent,
@@ -71,6 +74,7 @@ func resolveWorkItemType(t string) (string, error) {
 func init() {
 	newCmd.Flags().StringVarP(&newType, "type", "t", "task", "work item type: task, bug, epic, feature, issue, user story")
 	newCmd.Flags().StringVarP(&newDesc, "desc", "d", "", "description")
+	newCmd.Flags().StringVar(&newRepro, "repro", "", "repro steps (HTML or plain text); the field a Bug's form shows")
 	newCmd.Flags().Float64VarP(&newEstimate, "est", "e", 6, "original estimate (hours), also sets remaining work")
 	newCmd.Flags().StringVar(&newTags, "tags", "", "tags (semicolon-separated)")
 	newCmd.Flags().IntVarP(&newParent, "parent", "p", 0, "parent work item ID to link under")
