@@ -28,8 +28,10 @@ type UpdateWorkItemRequest struct {
 	AssignedTo  *string // "" unassigns
 	Area        *string
 	Iteration   *string
-	Comment     *string // appended to the discussion (System.History)
-	Parent      *int    // 0 removes the current parent
+	Comment     *string  // appended to the discussion (System.History)
+	Parent      *int     // 0 removes the current parent
+	LinkPRs     []int    // pull requests to bind to the item (resolved by the handler)
+	PRArtifacts []string // artifact URLs of LinkPRs; filled by the handler
 	JSON        bool
 }
 
@@ -46,9 +48,20 @@ func NewUpdateWorkItemHandler(client *api.Client) *UpdateWorkItemHandler {
 func (h *UpdateWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
 	r := req.(*UpdateWorkItemRequest)
 
-	// Relations are only needed to re-parent, so the extra read happens only then.
+	for _, prID := range r.LinkPRs {
+		p, err := h.client.GetPullRequest(prID)
+		if err != nil {
+			return fmt.Errorf("get PR #%d: %w", prID, err)
+		}
+		if p.Repository.Project.ID == "" || p.Repository.ID == "" {
+			return fmt.Errorf("PR #%d: response has no repository/project id", prID)
+		}
+		r.PRArtifacts = append(r.PRArtifacts, api.PRArtifactURL(p.Repository.Project.ID, p.Repository.ID, p.ID))
+	}
+
+	// Relations are only needed to re-parent or link PRs, so the extra read happens only then.
 	var current *api.WorkItem
-	if r.Parent != nil {
+	if r.Parent != nil || len(r.PRArtifacts) > 0 {
 		wi, err := h.client.GetWorkItem(r.ID)
 		if err != nil {
 			return fmt.Errorf("read work item #%d relations: %w", r.ID, err)
@@ -62,7 +75,7 @@ func (h *UpdateWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w 
 		return err
 	}
 	if len(ops) == 0 {
-		fmt.Fprintf(w, "#%d already has parent #%d; nothing changed\n", r.ID, *r.Parent)
+		fmt.Fprintf(w, "#%d already has the requested links; nothing changed\n", r.ID)
 		return nil
 	}
 
@@ -170,8 +183,29 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 		}
 	}
 
-	if len(ops) == 0 && r.Parent == nil {
-		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --parent")
+	if len(r.PRArtifacts) > 0 {
+		if current == nil {
+			return nil, nil, fmt.Errorf("linking a PR to #%d needs its current relations", r.ID)
+		}
+		linked := false
+		for _, art := range r.PRArtifacts {
+			if hasArtifact(current, art) {
+				continue
+			}
+			ops = append(ops, api.PatchOp{Op: "add", Path: "/relations/-", Value: map[string]any{
+				"rel":        "ArtifactLink",
+				"url":        art,
+				"attributes": map[string]string{"name": "Pull Request"},
+			}})
+			linked = true
+		}
+		if linked {
+			changed = append(changed, "PR")
+		}
+	}
+
+	if len(ops) == 0 && r.Parent == nil && len(r.PRArtifacts) == 0 {
+		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --parent, --link-pr")
 	}
 	return ops, changed, nil
 }
@@ -181,4 +215,15 @@ func idFromURL(u string) int {
 	i := strings.LastIndex(u, "/")
 	id, _ := strconv.Atoi(u[i+1:])
 	return id
+}
+
+// hasArtifact reports whether the item already carries this artifact link.
+// Azure DevOps may return the URL with different casing.
+func hasArtifact(wi *api.WorkItem, url string) bool {
+	for _, rel := range wi.Relations {
+		if rel.Rel == "ArtifactLink" && strings.EqualFold(rel.URL, url) {
+			return true
+		}
+	}
+	return false
 }

@@ -22,6 +22,7 @@ var (
 	updateIteration string
 	updateComment   string
 	updateParent    int
+	updateLinkPRs   []int
 	updateJSON      bool
 )
 
@@ -39,6 +40,7 @@ Examples:
   ado update 1234 --tags "frontend; urgent" --remaining 2
   ado update 1234 --parent 1200            # link under 1200 (replaces an existing parent)
   ado update 1234 --parent 0               # remove the parent link
+  ado update 1234 --link-pr 9777           # bind PR 9777 to the work item
   ado update 1234 --assign "dev@example.com" --iteration "Proj\Sprint 12"
   ado update 1234 --comment "Blocked on review"`,
 	Args: cobra.ExactArgs(1),
@@ -79,6 +81,12 @@ Examples:
 		if cmd.Flags().Changed("comment") {
 			req.Comment = &updateComment
 		}
+		for _, id := range updateLinkPRs {
+			if id <= 0 {
+				return fmt.Errorf("invalid PR id %d", id)
+			}
+		}
+		req.LinkPRs = updateLinkPRs
 		if cmd.Flags().Changed("parent") {
 			if updateParent < 0 {
 				return fmt.Errorf("invalid parent id %d", updateParent)
@@ -102,6 +110,7 @@ func init() {
 	updateCmd.Flags().StringVarP(&updateIteration, "iteration", "i", "", "iteration path (see also: ado move)")
 	updateCmd.Flags().StringVarP(&updateComment, "comment", "c", "", "add a comment to the discussion")
 	updateCmd.Flags().IntVarP(&updateParent, "parent", "p", 0, "parent work item ID (0 removes the parent link)")
+	updateCmd.Flags().IntSliceVar(&updateLinkPRs, "link-pr", nil, "bind pull request(s) to the work item (repeatable or comma-separated)")
 	updateCmd.Flags().BoolVar(&updateJSON, "json", false, "output result as JSON")
 	rootCmd.AddCommand(updateCmd)
 }

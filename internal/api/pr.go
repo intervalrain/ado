@@ -7,8 +7,21 @@ import (
 )
 
 type Repository struct {
+	ID      string     `json:"id"`
+	Name    string     `json:"name"`
+	Project ProjectRef `json:"project"`
+}
+
+// ProjectRef is the project a repository belongs to.
+type ProjectRef struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// PRArtifactURL is the artifact URL Azure DevOps uses to bind a pull request to
+// a work item (an ArtifactLink relation named "Pull Request").
+func PRArtifactURL(projectID, repoID string, prID int) string {
+	return fmt.Sprintf("vstfs:///Git/PullRequestId/%s%%2F%s%%2F%d", projectID, repoID, prID)
 }
 
 type reposResult struct {
@@ -16,20 +29,20 @@ type reposResult struct {
 }
 
 type PullRequest struct {
-	ID            int          `json:"pullRequestId"`
-	Title         string       `json:"title"`
-	Status        string       `json:"status"`
-	CreatedBy     Identity     `json:"createdBy"`
-	SourceRefName string       `json:"sourceRefName"`
-	TargetRefName string       `json:"targetRefName"`
-	Reviewers     []PRReviewer `json:"reviewers"`
-	Repository    Repository   `json:"repository"`
-	AutoCompleteSetBy *Identity `json:"autoCompleteSetBy,omitempty"`
-	Description   string       `json:"description"`
-	IsDraft       bool         `json:"isDraft"`
-	MergeStatus   string       `json:"mergeStatus"`
-	CreationDate  time.Time    `json:"creationDate"`
-	ClosedDate    time.Time    `json:"closedDate"`
+	ID                int          `json:"pullRequestId"`
+	Title             string       `json:"title"`
+	Status            string       `json:"status"`
+	CreatedBy         Identity     `json:"createdBy"`
+	SourceRefName     string       `json:"sourceRefName"`
+	TargetRefName     string       `json:"targetRefName"`
+	Reviewers         []PRReviewer `json:"reviewers"`
+	Repository        Repository   `json:"repository"`
+	AutoCompleteSetBy *Identity    `json:"autoCompleteSetBy,omitempty"`
+	Description       string       `json:"description"`
+	IsDraft           bool         `json:"isDraft"`
+	MergeStatus       string       `json:"mergeStatus"`
+	CreationDate      time.Time    `json:"creationDate"`
+	ClosedDate        time.Time    `json:"closedDate"`
 }
 
 type PRReviewer struct {
@@ -175,8 +188,8 @@ func (c *Client) ListMyPullRequests() ([]PullRequest, error) {
 
 // IdentitySearchResult represents an identity from the identity picker API.
 type IdentitySearchResult struct {
-	ID          string `json:"localId"`
-	DisplayName string `json:"displayName"`
+	ID            string `json:"localId"`
+	DisplayName   string `json:"displayName"`
 	SignInAddress string `json:"signInAddress"`
 }
 
@@ -193,10 +206,10 @@ func (c *Client) SearchIdentity(query string) (*IdentitySearchResult, error) {
 		c.BaseURL(),
 	)
 	body := map[string]any{
-		"query":              query,
-		"identityTypes":      []string{"user"},
-		"operationScopes":    []string{"ims", "source"},
-		"options":            map[string]any{"MinResults": 1, "MaxResults": 5},
+		"query":           query,
+		"identityTypes":   []string{"user"},
+		"operationScopes": []string{"ims", "source"},
+		"options":         map[string]any{"MinResults": 1, "MaxResults": 5},
 	}
 	var resp identitySearchResponse
 	if err := c.post(u, body, &resp); err != nil {
@@ -210,9 +223,9 @@ func (c *Client) SearchIdentity(query string) (*IdentitySearchResult, error) {
 
 // CreatePullRequestInput holds the parameters for creating a PR.
 type CreatePullRequestInput struct {
-	RepoID      string
-	Title       string
-	Description string
+	RepoID       string
+	Title        string
+	Description  string
 	SourceBranch string
 	TargetBranch string
 }

@@ -108,3 +108,39 @@ func TestBuildPatch_NothingToUpdateListsNewFlags(t *testing.T) {
 		}
 	}
 }
+
+// A PR could not be bound to a work item with `ado` (tool-gaps #17): the PR's
+// work-item binding is an ArtifactLink relation on the work item.
+const prArt = "vstfs:///Git/PullRequestId/p-1%2Fr-1%2F9777"
+
+func TestBuildPatch_LinkPRAddsArtifactLink(t *testing.T) {
+	r := &UpdateWorkItemRequest{ID: 1, PRArtifacts: []string{prArt}}
+	ops, changed, err := buildPatch(r, &api.WorkItem{}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 1 || ops[0].Op != "add" || ops[0].Path != "/relations/-" {
+		t.Fatalf("want one add /relations/- op, got %+v", ops)
+	}
+	v := ops[0].Value.(map[string]any)
+	if v["rel"] != "ArtifactLink" || v["url"] != prArt {
+		t.Errorf("relation = %v", v)
+	}
+	if a, _ := v["attributes"].(map[string]string); a["name"] != "Pull Request" {
+		t.Errorf("attributes = %v", v["attributes"])
+	}
+	if strings.Join(changed, ",") != "PR" {
+		t.Errorf("changed = %v", changed)
+	}
+}
+
+func TestBuildPatch_LinkPRAlreadyLinkedIsNoOp(t *testing.T) {
+	cur := &api.WorkItem{Relations: []api.Relation{{Rel: "ArtifactLink", URL: strings.ToUpper(prArt)}}}
+	ops, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, PRArtifacts: []string{prArt}}, cur, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 0 {
+		t.Fatalf("want no ops, got %+v", ops)
+	}
+}
