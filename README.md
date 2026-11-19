@@ -252,6 +252,7 @@ ado pr --show 7308 --json
 
 # 在 PR 上新增一則留言 thread（markdown，內容來自 -d），任何目錄皆可執行
 ado pr --comment 7308 -d "$(cat review.md)"
+ado pr --vote 7308 --as approve
 
 # 從目前分支建立 PR
 ado pr "新增登入功能" -r "John Doe"
@@ -269,6 +270,7 @@ ado pr "修復 #123" -d "修正問題描述" --auto-complete
 | `--show <id>` | 檢視指定 PR 的完整內容 | |
 | `--json` | 以 JSON 輸出（搭配 `--show`） | |
 | `--comment <id>` | 在指定 PR 新增一則留言 thread（內容來自 `-d`） | |
+| `--vote <id> --as <vote>` | 對指定 PR 投票：approve / suggest / wait / reject / reset；有 `-d` 會先留言 | |
 | `-n, --branch` | 目標分支 | repo 預設分支 |
 | `-d, --desc` | PR 描述 | |
 | `-r, --reviewer` | 必要審查者（名稱或 email） | |
@@ -749,6 +751,7 @@ ado pr --show 7308 --json
 
 # Add one comment thread (markdown, from -d) to a PR; works from any directory
 ado pr --comment 7308 -d "$(cat review.md)"
+ado pr --vote 7308 --as approve
 
 # Create PR from current branch
 ado pr "Add login feature" -r "John Doe"
@@ -766,6 +769,7 @@ ado pr "Fix #123" -d "Fix description" --auto-complete
 | `--show <id>` | Show full details of the given PR | |
 | `--json` | Output as JSON (with `--show`) | |
 | `--comment <id>` | Add a comment thread (text from `-d`) to the given PR | |
+| `--vote <id> --as <vote>` | Vote on the given PR: approve / suggest / wait / reject / reset; with `-d`, comment first | |
 | `-n, --branch` | Target branch | repo default branch |
 | `-d, --desc` | PR description | |
 | `-r, --reviewer` | Required reviewer (name or email) | |

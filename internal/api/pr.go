@@ -360,3 +360,20 @@ func (c *Client) CreatePRThread(repoID string, prID int, content string) (int, e
 	}
 	return result.ID, nil
 }
+
+// SetPRVote records a reviewer's vote on a pull request: 10 approve, 5 approve
+// with suggestions, 0 reset, -5 wait for author, -10 reject. isRequired is sent
+// back as the reviewer already has it, since the PUT replaces the record.
+func (c *Client) SetPRVote(repoID string, prID int, reviewerID string, vote int, isRequired bool) error {
+	switch vote {
+	case 10, 5, 0, -5, -10:
+	default:
+		return fmt.Errorf("invalid vote %d (want 10, 5, 0, -5 or -10)", vote)
+	}
+	u := fmt.Sprintf(
+		"%s/%s/_apis/git/repositories/%s/pullrequests/%d/reviewers/%s?api-version=7.1",
+		c.BaseURL(), c.Project(), repoID, prID, reviewerID,
+	)
+	body := map[string]any{"vote": vote, "isRequired": isRequired}
+	return c.put(u, body, nil)
+}

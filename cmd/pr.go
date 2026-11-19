@@ -28,6 +28,9 @@ var (
 	prJSON bool
 
 	prComment int
+
+	prVote   int
+	prVoteAs string
 )
 
 var prCmd = &cobra.Command{
@@ -48,6 +51,10 @@ their votes, linked work items and the description. Works from any directory.
 With --comment <id>: add one comment thread (markdown, from -d) to a PR.
 Works from any directory.
 
+With --vote <id> --as <vote>: cast your vote on a PR (approve, suggest,
+wait, reject, reset); -d also posts a comment thread first. Approving a PR
+with auto-complete set lets it complete. Works from any directory.
+
 With --update <id>: edit an existing PR in the current repo. Only the fields you
 pass are changed, so updating a description leaves the title alone.
 
@@ -61,9 +68,25 @@ Examples:
   ado pr "Add login feature" -n main -r "John Doe" -o "Jane Doe" --auto-complete
   ado pr "Fix bug" -d "Fixes issue #123"
   ado pr --comment 7308 -d "$(cat review.md)"
+  ado pr --vote 7308 --as approve
+  ado pr --vote 7308 --as wait -d "$(cat review.md)"
   ado pr --update 7308 -d "$(cat pr.md)"
   ado pr --update 7308 --title "fix(api): new title"`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if prVote > 0 {
+			if prComment > 0 || prShow > 0 || prUpdate > 0 || len(args) > 0 {
+				return fmt.Errorf("--vote cannot be combined with --comment, --show, --update or a title")
+			}
+			vote, err := pr.ParseVote(prVoteAs)
+			if err != nil {
+				return err
+			}
+			req := &pr.VotePRRequest{PRID: prVote, Vote: vote, Comment: prDesc}
+			return mediator.Send(context.Background(), req, os.Stdout)
+		}
+		if prVoteAs != "" {
+			return fmt.Errorf("--as is only used with --vote")
+		}
 		if prComment > 0 {
 			if prShow > 0 || prUpdate > 0 || len(args) > 0 {
 				return fmt.Errorf("--comment cannot be combined with --show, --update or a title")
@@ -143,6 +166,8 @@ func init() {
 	prCmd.Flags().StringVar(&prTitle, "title", "", "new title, used with --update")
 	prCmd.Flags().IntVar(&prShow, "show", 0, "show full details of the PR with this ID")
 	prCmd.Flags().IntVar(&prComment, "comment", 0, "add a comment thread (text from -d) to the PR with this ID")
+	prCmd.Flags().IntVar(&prVote, "vote", 0, "cast your vote on the PR with this ID (with --as)")
+	prCmd.Flags().StringVar(&prVoteAs, "as", "", "vote for --vote: approve, suggest, wait, reject, reset")
 	prCmd.Flags().BoolVar(&prJSON, "json", false, "output as JSON, used with --show")
 
 	// Listing category flags (no args).
