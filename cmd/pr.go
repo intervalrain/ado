@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	prBranch     string
-	prDesc       string
-	prReviewer   string
-	prOptional   string
+	prBranch       string
+	prDesc         string
+	prReviewer     string
+	prOptional     string
 	prAutoComplete bool
 
 	prAssigned bool
@@ -28,6 +28,8 @@ var (
 	prJSON bool
 
 	prComment int
+
+	prAbandon int
 
 	prVote   int
 	prVoteAs string
@@ -55,6 +57,8 @@ With --vote <id> --as <vote>: cast your vote on a PR (approve, suggest,
 wait, reject, reset); -d also posts a comment thread first. Approving a PR
 with auto-complete set lets it complete. Works from any directory.
 
+With --abandon <id>: abandon an active PR. Works from any directory.
+
 With --update <id>: edit an existing PR in the current repo. Only the fields you
 pass are changed, so updating a description leaves the title alone.
 
@@ -70,9 +74,16 @@ Examples:
   ado pr --comment 7308 -d "$(cat review.md)"
   ado pr --vote 7308 --as approve
   ado pr --vote 7308 --as wait -d "$(cat review.md)"
+  ado pr --abandon 7308
   ado pr --update 7308 -d "$(cat pr.md)"
   ado pr --update 7308 --title "fix(api): new title"`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if prAbandon > 0 {
+			if prVote > 0 || prComment > 0 || prShow > 0 || prUpdate > 0 || len(args) > 0 {
+				return fmt.Errorf("--abandon cannot be combined with --vote, --comment, --show, --update or a title")
+			}
+			return mediator.Send(context.Background(), &pr.AbandonPRRequest{PRID: prAbandon}, os.Stdout)
+		}
 		if prVote > 0 {
 			if prComment > 0 || prShow > 0 || prUpdate > 0 || len(args) > 0 {
 				return fmt.Errorf("--vote cannot be combined with --comment, --show, --update or a title")
@@ -166,6 +177,7 @@ func init() {
 	prCmd.Flags().StringVar(&prTitle, "title", "", "new title, used with --update")
 	prCmd.Flags().IntVar(&prShow, "show", 0, "show full details of the PR with this ID")
 	prCmd.Flags().IntVar(&prComment, "comment", 0, "add a comment thread (text from -d) to the PR with this ID")
+	prCmd.Flags().IntVar(&prAbandon, "abandon", 0, "abandon the active PR with this ID")
 	prCmd.Flags().IntVar(&prVote, "vote", 0, "cast your vote on the PR with this ID (with --as)")
 	prCmd.Flags().StringVar(&prVoteAs, "as", "", "vote for --vote: approve, suggest, wait, reject, reset")
 	prCmd.Flags().BoolVar(&prJSON, "json", false, "output as JSON, used with --show")

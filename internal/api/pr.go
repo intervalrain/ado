@@ -312,6 +312,20 @@ func (c *Client) UpdatePullRequest(input UpdatePullRequestInput) (*PullRequest, 
 	return &pr, nil
 }
 
+// AbandonPullRequest sets an active pull request to abandoned. Only the status is
+// sent, so the title, description and reviewers stay as they are.
+func (c *Client) AbandonPullRequest(repoID string, prID int) (*PullRequest, error) {
+	u := fmt.Sprintf(
+		"%s/%s/_apis/git/repositories/%s/pullrequests/%d?api-version=7.1",
+		c.BaseURL(), c.Project(), repoID, prID,
+	)
+	var pr PullRequest
+	if err := c.patchJSON(u, map[string]any{"status": "abandoned"}, &pr); err != nil {
+		return nil, err
+	}
+	return &pr, nil
+}
+
 // GetPullRequest fetches a single pull request by ID. The project-scoped
 // endpoint needs no repository, so it works from any directory.
 func (c *Client) GetPullRequest(prID int) (*PullRequest, error) {

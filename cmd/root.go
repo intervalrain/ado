@@ -63,6 +63,7 @@ var rootCmd = &cobra.Command{
 		mediator.Register(pr.ShowRequestName, pr.NewShowPRHandler(client))
 		mediator.Register(pr.CommentRequestName, pr.NewCommentPRHandler(client))
 		mediator.Register(pr.VoteRequestName, pr.NewVotePRHandler(client))
+		mediator.Register(pr.AbandonRequestName, pr.NewAbandonPRHandler(client))
 		mediator.Register(pipeline.ListRequestName, pipeline.NewListPipelinesHandler(client))
 
 		// LLM client (non-fatal if API key missing)

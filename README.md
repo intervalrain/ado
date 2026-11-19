@@ -253,6 +253,7 @@ ado pr --show 7308 --json
 # 在 PR 上新增一則留言 thread（markdown，內容來自 -d），任何目錄皆可執行
 ado pr --comment 7308 -d "$(cat review.md)"
 ado pr --vote 7308 --as approve
+ado pr --abandon 7308
 
 # 從目前分支建立 PR
 ado pr "新增登入功能" -r "John Doe"
@@ -271,6 +272,7 @@ ado pr "修復 #123" -d "修正問題描述" --auto-complete
 | `--json` | 以 JSON 輸出（搭配 `--show`） | |
 | `--comment <id>` | 在指定 PR 新增一則留言 thread（內容來自 `-d`） | |
 | `--vote <id> --as <vote>` | 對指定 PR 投票：approve / suggest / wait / reject / reset；有 `-d` 會先留言 | |
+| `--abandon <id>` | 放棄（abandon）指定的 active PR，任何目錄都可執行 | |
 | `-n, --branch` | 目標分支 | repo 預設分支 |
 | `-d, --desc` | PR 描述 | |
 | `-r, --reviewer` | 必要審查者（名稱或 email） | |
