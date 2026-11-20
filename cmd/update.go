@@ -13,6 +13,7 @@ import (
 var (
 	updateTitle     string
 	updateState     string
+	updateType      string
 	updateTags      string
 	updateDesc      string
 	updateRepro     string
@@ -43,7 +44,8 @@ Examples:
   ado update 1234 --parent 0               # remove the parent link
   ado update 1234 --link-pr 9777           # bind PR 9777 to the work item
   ado update 1234 --assign "dev@example.com" --iteration "Proj\Sprint 12"
-  ado update 1234 --comment "Blocked on review"`,
+  ado update 1234 --comment "Blocked on review"
+  ado update 1234 --type issue --state Active  # change the type in place; a Bug's Repro Steps fill an empty Description`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := strconv.Atoi(args[0])
@@ -57,6 +59,13 @@ Examples:
 		}
 		if cmd.Flags().Changed("state") {
 			req.State = &updateState
+		}
+		if cmd.Flags().Changed("type") {
+			wiType, err := resolveWorkItemType(updateType)
+			if err != nil {
+				return err
+			}
+			req.Type = &wiType
 		}
 		if cmd.Flags().Changed("tags") {
 			req.Tags = &updateTags
@@ -105,6 +114,7 @@ Examples:
 func init() {
 	updateCmd.Flags().StringVarP(&updateTitle, "title", "T", "", "new title")
 	updateCmd.Flags().StringVarP(&updateState, "state", "s", "", "new state (e.g. New, Active, Closed)")
+	updateCmd.Flags().StringVarP(&updateType, "type", "t", "", "change the work item type: task, bug, epic, feature, issue, user story (pair with --state valid for the new type)")
 	updateCmd.Flags().StringVar(&updateTags, "tags", "", "tags (semicolon-separated; replaces existing)")
 	updateCmd.Flags().StringVarP(&updateDesc, "desc", "d", "", "description (HTML or plain text; replaces existing)")
 	updateCmd.Flags().StringVar(&updateRepro, "repro", "", "bug repro steps (HTML or plain text; replaces existing)")

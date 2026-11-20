@@ -21,6 +21,7 @@ type UpdateWorkItemRequest struct {
 	ID          int
 	Title       *string
 	State       *string
+	Type        *string // Azure DevOps type name (e.g. "Issue"); changes the type in place
 	Tags        *string
 	Description *string
 	ReproSteps  *string
@@ -60,9 +61,10 @@ func (h *UpdateWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w 
 		r.PRArtifacts = append(r.PRArtifacts, api.PRArtifactURL(p.Repository.Project.ID, p.Repository.ID, p.ID))
 	}
 
-	// Relations are only needed to re-parent or link PRs, so the extra read happens only then.
+	// The current item is only needed to re-parent, link PRs or change the type,
+	// so the extra read happens only then.
 	var current *api.WorkItem
-	if r.Parent != nil || len(r.PRArtifacts) > 0 {
+	if r.Parent != nil || len(r.PRArtifacts) > 0 || r.Type != nil {
 		wi, err := h.client.GetWorkItem(r.ID)
 		if err != nil {
 			return fmt.Errorf("read work item #%d relations: %w", r.ID, err)
@@ -127,6 +129,18 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 	}
 	if r.State != nil {
 		field("System.State", *r.State, "State")
+	}
+	if r.Type != nil {
+		if current == nil {
+			return nil, nil, fmt.Errorf("changing the type of #%d needs the current item", r.ID)
+		}
+		field("System.WorkItemType", *r.Type, "Type")
+		// A Bug keeps its content in Repro Steps, which other types' forms do not
+		// show: carry it into an empty Description unless --desc sets one.
+		if r.Description == nil && current.Fields.Description == "" && current.Fields.ReproSteps != "" &&
+			!strings.EqualFold(*r.Type, "Bug") {
+			field("System.Description", current.Fields.ReproSteps, "Description")
+		}
 	}
 	if r.Tags != nil {
 		field("System.Tags", *r.Tags, "Tags")
@@ -209,7 +223,7 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 	}
 
 	if len(ops) == 0 && r.Parent == nil && len(r.PRArtifacts) == 0 {
-		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --parent, --link-pr")
+		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --type, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --parent, --link-pr")
 	}
 	return ops, changed, nil
 }

@@ -157,3 +157,64 @@ func TestBuildPatch_ReproSteps(t *testing.T) {
 		t.Errorf("changed = %v", changed)
 	}
 }
+
+func TestBuildPatch_TypeChangeCarriesReproIntoEmptyDescription(t *testing.T) {
+	cur := &api.WorkItem{Fields: api.WorkItemFields{WorkItemType: "Bug", ReproSteps: "<div>steps</div>"}}
+	r := &UpdateWorkItemRequest{ID: 1, Type: ptr("Issue"), State: ptr("Active")}
+	ops, changed, err := buildPatch(r, cur, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{}
+	for _, op := range ops {
+		got[op.Path] = op.Value
+	}
+	if got["/fields/System.WorkItemType"] != "Issue" {
+		t.Errorf("type op missing: %+v", ops)
+	}
+	if got["/fields/System.Description"] != "<div>steps</div>" {
+		t.Errorf("repro steps not carried into description: %+v", ops)
+	}
+	if strings.Join(changed, ",") != "State,Type,Description" {
+		t.Errorf("changed = %v", changed)
+	}
+}
+
+func TestBuildPatch_TypeChangeKeepsExistingDescription(t *testing.T) {
+	cur := &api.WorkItem{Fields: api.WorkItemFields{WorkItemType: "Bug", ReproSteps: "<p>r</p>", Description: "<p>d</p>"}}
+	ops, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, Type: ptr("Issue")}, cur, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range ops {
+		if op.Path == "/fields/System.Description" {
+			t.Errorf("description must not be overwritten: %+v", ops)
+		}
+	}
+}
+
+func TestBuildPatch_TypeChangeExplicitDescWins(t *testing.T) {
+	cur := &api.WorkItem{Fields: api.WorkItemFields{WorkItemType: "Bug", ReproSteps: "<p>r</p>"}}
+	ops, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, Type: ptr("Issue"), Description: ptr("mine")}, cur, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, op := range ops {
+		if op.Path == "/fields/System.Description" {
+			n++
+			if op.Value != "mine" {
+				t.Errorf("description = %v", op.Value)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("want exactly one description op, got %d", n)
+	}
+}
+
+func TestBuildPatch_TypeChangeNeedsCurrent(t *testing.T) {
+	if _, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, Type: ptr("Issue")}, nil, base); err == nil {
+		t.Fatal("want error without current item")
+	}
+}
