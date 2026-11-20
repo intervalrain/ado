@@ -363,6 +363,78 @@ func (c *Client) ListPRWorkItemIDs(repoID string, prID int) ([]string, error) {
 	return ids, nil
 }
 
+// PRThread is one comment thread on a pull request. ThreadContext is set only
+// for a thread anchored on a file line.
+type PRThread struct {
+	ID            int              `json:"id"`
+	Status        string           `json:"status"`
+	ThreadContext *PRThreadContext `json:"threadContext"`
+	Comments      []PRComment      `json:"comments"`
+}
+
+type PRThreadContext struct {
+	FilePath       string          `json:"filePath"`
+	RightFileStart *PRFilePosition `json:"rightFileStart"`
+}
+
+type PRFilePosition struct {
+	Line int `json:"line"`
+}
+
+type PRComment struct {
+	ID          int      `json:"id"`
+	Author      Identity `json:"author"`
+	Content     string   `json:"content"`
+	CommentType string   `json:"commentType"`
+	IsDeleted   bool     `json:"isDeleted"`
+}
+
+func (t PRThread) FilePath() string {
+	if t.ThreadContext == nil {
+		return ""
+	}
+	return t.ThreadContext.FilePath
+}
+
+func (t PRThread) Line() int {
+	if t.ThreadContext == nil || t.ThreadContext.RightFileStart == nil {
+		return 0
+	}
+	return t.ThreadContext.RightFileStart.Line
+}
+
+// ListPRThreads returns the review threads of a pull request: system comments
+// (votes, pushes, reviewer changes) and deleted comments are dropped, and a
+// thread left with no comment is dropped with them.
+func (c *Client) ListPRThreads(repoID string, prID int) ([]PRThread, error) {
+	u := fmt.Sprintf(
+		"%s/%s/_apis/git/repositories/%s/pullRequests/%d/threads?api-version=7.1",
+		c.BaseURL(), c.Project(), repoID, prID,
+	)
+	var result struct {
+		Value []PRThread `json:"value"`
+	}
+	if err := c.get(u, &result); err != nil {
+		return nil, err
+	}
+	threads := make([]PRThread, 0, len(result.Value))
+	for _, t := range result.Value {
+		var kept []PRComment
+		for _, cm := range t.Comments {
+			if cm.IsDeleted || cm.CommentType == "system" {
+				continue
+			}
+			kept = append(kept, cm)
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		t.Comments = kept
+		threads = append(threads, t)
+	}
+	return threads, nil
+}
+
 // CreatePRThread opens a new active comment thread on a pull request with one
 // text comment (markdown) and returns the thread ID.
 func (c *Client) CreatePRThread(repoID string, prID int, content string) (int, error) {

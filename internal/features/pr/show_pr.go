@@ -37,6 +37,7 @@ func NewShowPRHandler(client *api.Client) *ShowPRHandler {
 type prDetail struct {
 	PR        *api.PullRequest
 	WorkItems []string
+	Threads   []api.PRThread
 	URL       string
 }
 
@@ -60,6 +61,12 @@ func (h *ShowPRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Write
 		d.WorkItems = ids
 	}
 
+	// Threads are secondary like the work items: a failed lookup is reported, not fatal.
+	threads, thErr := h.client.ListPRThreads(p.Repository.ID, p.ID)
+	if thErr == nil {
+		d.Threads = threads
+	}
+
 	if r.JSON {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
@@ -69,6 +76,9 @@ func (h *ShowPRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Write
 	printPRDetail(w, d)
 	if wiErr != nil {
 		fmt.Fprintf(w, "\n(could not load linked work items: %v)\n", wiErr)
+	}
+	if thErr != nil {
+		fmt.Fprintf(w, "\n(could not load review threads: %v)\n", thErr)
 	}
 	return nil
 }
@@ -123,6 +133,30 @@ func printPRDetail(w io.Writer, d prDetail) {
 		}
 	}
 
+	if len(d.Threads) > 0 {
+		fmt.Fprint(w, "\nThreads:\n")
+		for _, t := range d.Threads {
+			head := fmt.Sprintf("  #%d [%s]", t.ID, t.Status)
+			if fp := t.FilePath(); fp != "" {
+				head += " " + fp
+				if ln := t.Line(); ln > 0 {
+					head += fmt.Sprintf(":%d", ln)
+				}
+			}
+			fmt.Fprintln(w, head)
+			for _, cm := range t.Comments {
+				for i, line := range strings.Split(strings.TrimSpace(cm.Content), "\n") {
+					line = strings.TrimRight(line, " \t\r")
+					if i == 0 {
+						fmt.Fprintf(w, "    %s: %s\n", cm.Author.DisplayName, line)
+					} else {
+						fmt.Fprintf(w, "      %s\n", line)
+					}
+				}
+			}
+		}
+	}
+
 	fmt.Fprintf(w, "\n%s\n", d.URL)
 }
 
@@ -147,6 +181,7 @@ type jsonPR struct {
 	AutoComplete bool           `json:"autoComplete"`
 	WorkItems    []string       `json:"workItems"`
 	Reviewers    []jsonReviewer `json:"reviewers"`
+	Threads      []api.PRThread `json:"threads"`
 	Description  string         `json:"description"`
 	URL          string         `json:"url"`
 }
@@ -160,6 +195,10 @@ func toJSONPR(d prDetail) jsonPR {
 	wis := d.WorkItems
 	if wis == nil {
 		wis = []string{}
+	}
+	threads := d.Threads
+	if threads == nil {
+		threads = []api.PRThread{}
 	}
 	return jsonPR{
 		ID:           p.ID,
@@ -176,6 +215,7 @@ func toJSONPR(d prDetail) jsonPR {
 		AutoComplete: p.AutoCompleteSetBy != nil,
 		WorkItems:    wis,
 		Reviewers:    revs,
+		Threads:      threads,
 		Description:  p.Description,
 		URL:          d.URL,
 	}

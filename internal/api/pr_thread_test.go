@@ -58,3 +58,42 @@ func TestCreatePRThread_RejectsEmptyContent(t *testing.T) {
 		t.Fatal("expected an error for an empty comment")
 	}
 }
+
+// Review feedback lives in PR threads; without reading them `ado` cannot tell
+// what a reviewer asked for. System threads (votes, pushes) are not feedback.
+func TestListPRThreads_ReturnsReviewThreadsWithoutSystemNoise(t *testing.T) {
+	var gotPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		_, _ = w.Write([]byte(`{"value":[
+		  {"id":1,"status":"active","threadContext":{"filePath":"/src/A.cs","rightFileStart":{"line":12}},
+		   "comments":[{"id":1,"author":{"displayName":"Rev One"},"content":"Why 403 here?","commentType":"text"},
+		               {"id":2,"author":{"displayName":"Rain Hu"},"content":"","commentType":"text","isDeleted":true}]},
+		  {"id":2,"status":"unknown","comments":[{"id":1,"author":{"displayName":"Rev One"},"content":"Rev One voted 10","commentType":"system"}]},
+		  {"id":3,"status":"fixed","comments":[{"id":1,"author":{"displayName":"Rev One"},"content":"LGTM","commentType":"text"}]}
+		]}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"})
+	threads, err := c.ListPRThreads("w1", 10103)
+	if err != nil {
+		t.Fatalf("ListPRThreads: %v", err)
+	}
+	if !strings.HasSuffix(gotPath, "/_apis/git/repositories/w1/pullRequests/10103/threads") {
+		t.Errorf("path = %s", gotPath)
+	}
+	if len(threads) != 2 {
+		t.Fatalf("got %d threads, want 2 (system thread dropped): %+v", len(threads), threads)
+	}
+	first := threads[0]
+	if first.Status != "active" || first.FilePath() != "/src/A.cs" || first.Line() != 12 {
+		t.Errorf("thread 1 = %+v", first)
+	}
+	if len(first.Comments) != 1 || first.Comments[0].Content != "Why 403 here?" || first.Comments[0].Author.DisplayName != "Rev One" {
+		t.Errorf("thread 1 comments = %+v (deleted comment must be dropped)", first.Comments)
+	}
+	if threads[1].Status != "fixed" || threads[1].FilePath() != "" {
+		t.Errorf("thread 3 = %+v", threads[1])
+	}
+}

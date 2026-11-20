@@ -105,3 +105,31 @@ func TestToJSONPR_FlattensFields(t *testing.T) {
 		t.Errorf("unexpected first reviewer %v", first)
 	}
 }
+
+func TestPrintPRDetail_ShowsReviewThreads(t *testing.T) {
+	threads := []api.PRThread{
+		{ID: 1, Status: "active",
+			ThreadContext: &api.PRThreadContext{FilePath: "/src/A.cs", RightFileStart: &api.PRFilePosition{Line: 12}},
+			Comments: []api.PRComment{
+				{Author: api.Identity{DisplayName: "Rev One"}, Content: "Why 403 here?\nPlease explain."},
+				{Author: api.Identity{DisplayName: "Rain Hu"}, Content: "RoleMismatch."},
+			}},
+		{ID: 3, Status: "fixed", Comments: []api.PRComment{{Author: api.Identity{DisplayName: "Rev One"}, Content: "LGTM"}}},
+	}
+	var buf bytes.Buffer
+	printPRDetail(&buf, prDetail{PR: samplePR(), Threads: threads, URL: "u"})
+	out := buf.String()
+	for _, want := range []string{
+		"Threads:",
+		"#1 [active] /src/A.cs:12",
+		"Rev One: Why 403 here?",
+		"Please explain.",
+		"Rain Hu: RoleMismatch.",
+		"#3 [fixed]",
+		"Rev One: LGTM",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q\n---\n%s", want, out)
+		}
+	}
+}
