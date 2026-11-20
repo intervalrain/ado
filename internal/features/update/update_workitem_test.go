@@ -218,3 +218,34 @@ func TestBuildPatch_TypeChangeNeedsCurrent(t *testing.T) {
 		t.Fatal("want error without current item")
 	}
 }
+
+func TestBuildPatch_CustomFieldsAreReplacedByReferenceName(t *testing.T) {
+	r := &UpdateWorkItemRequest{
+		ID:     1,
+		State:  ptr("Resolved"),
+		Fields: map[string]string{"Custom.FixedDate": "2026-01-01"},
+	}
+	ops, changed, err := buildPatch(r, nil, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, op := range ops {
+		if op.Path == "/fields/Custom.FixedDate" {
+			found = op.Op == "replace" && op.Value == "2026-01-01"
+		}
+	}
+	if !found {
+		t.Fatalf("no replace op for Custom.FixedDate: %+v", ops)
+	}
+	if strings.Join(changed, ",") != "State,Custom.FixedDate" {
+		t.Errorf("changed = %v", changed)
+	}
+}
+
+func TestBuildPatch_OnlyCustomFieldIsEnough(t *testing.T) {
+	r := &UpdateWorkItemRequest{ID: 1, Fields: map[string]string{"Custom.FixedDate": "2026-01-01"}}
+	if _, _, err := buildPatch(r, nil, base); err != nil {
+		t.Fatalf("a lone --field must be a valid update: %v", err)
+	}
+}

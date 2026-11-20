@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/rainhu/ado/internal/features/update"
 	"github.com/spf13/cobra"
@@ -25,6 +26,7 @@ var (
 	updateComment   string
 	updateParent    int
 	updateLinkPRs   []int
+	updateFields    []string
 	updateJSON      bool
 )
 
@@ -45,7 +47,8 @@ Examples:
   ado update 1234 --link-pr 9777           # bind PR 9777 to the work item
   ado update 1234 --assign "dev@example.com" --iteration "Proj\Sprint 12"
   ado update 1234 --comment "Blocked on review"
-  ado update 1234 --type issue --state Active  # change the type in place; a Bug's Repro Steps fill an empty Description`,
+  ado update 1234 --type issue --state Active  # change the type in place; a Bug's Repro Steps fill an empty Description
+  ado update 1234 --state Resolved --field Custom.FixedDate=2026-01-01  # any field by reference name`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := strconv.Atoi(args[0])
@@ -94,6 +97,16 @@ Examples:
 		if cmd.Flags().Changed("comment") {
 			req.Comment = &updateComment
 		}
+		if len(updateFields) > 0 {
+			req.Fields = map[string]string{}
+			for _, kv := range updateFields {
+				name, value, ok := strings.Cut(kv, "=")
+				if !ok || strings.TrimSpace(name) == "" {
+					return fmt.Errorf("invalid --field %q: want ReferenceName=value", kv)
+				}
+				req.Fields[strings.TrimSpace(name)] = value
+			}
+		}
 		for _, id := range updateLinkPRs {
 			if id <= 0 {
 				return fmt.Errorf("invalid PR id %d", id)
@@ -126,6 +139,7 @@ func init() {
 	updateCmd.Flags().StringVarP(&updateComment, "comment", "c", "", "add a comment to the discussion")
 	updateCmd.Flags().IntVarP(&updateParent, "parent", "p", 0, "parent work item ID (0 removes the parent link)")
 	updateCmd.Flags().IntSliceVar(&updateLinkPRs, "link-pr", nil, "bind pull request(s) to the work item (repeatable or comma-separated)")
+	updateCmd.Flags().StringArrayVarP(&updateFields, "field", "f", nil, "set any field by reference name: Ref.Name=value (repeatable)")
 	updateCmd.Flags().BoolVar(&updateJSON, "json", false, "output result as JSON")
 	rootCmd.AddCommand(updateCmd)
 }

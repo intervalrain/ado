@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -30,10 +31,11 @@ type UpdateWorkItemRequest struct {
 	AssignedTo  *string // "" unassigns
 	Area        *string
 	Iteration   *string
-	Comment     *string  // appended to the discussion (System.History)
-	Parent      *int     // 0 removes the current parent
-	LinkPRs     []int    // pull requests to bind to the item (resolved by the handler)
-	PRArtifacts []string // artifact URLs of LinkPRs; filled by the handler
+	Comment     *string           // appended to the discussion (System.History)
+	Fields      map[string]string // any other field by reference name (e.g. Custom.FixedDate)
+	Parent      *int              // 0 removes the current parent
+	LinkPRs     []int             // pull requests to bind to the item (resolved by the handler)
+	PRArtifacts []string          // artifact URLs of LinkPRs; filled by the handler
 	JSON        bool
 }
 
@@ -169,6 +171,14 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 	if r.Comment != nil {
 		set("add", "/fields/System.History", *r.Comment, "Comment")
 	}
+	names := make([]string, 0, len(r.Fields))
+	for name := range r.Fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		field(name, r.Fields[name], name)
+	}
 
 	if r.Parent != nil {
 		if current == nil {
@@ -223,7 +233,7 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 	}
 
 	if len(ops) == 0 && r.Parent == nil && len(r.PRArtifacts) == 0 {
-		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --type, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --parent, --link-pr")
+		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --type, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --field, --parent, --link-pr")
 	}
 	return ops, changed, nil
 }
