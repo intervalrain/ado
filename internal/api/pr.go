@@ -460,6 +460,29 @@ func (c *Client) CreatePRThread(repoID string, prID int, content string) (int, e
 	return result.ID, nil
 }
 
+// ReplyPRThread adds a text comment (markdown) to an existing thread, as a
+// reply to the thread's first comment, and returns the new comment's ID.
+func (c *Client) ReplyPRThread(repoID string, prID, threadID int, content string) (int, error) {
+	if strings.TrimSpace(content) == "" {
+		return 0, fmt.Errorf("reply is empty")
+	}
+	if threadID <= 0 {
+		return 0, fmt.Errorf("invalid thread id %d", threadID)
+	}
+	u := fmt.Sprintf(
+		"%s/%s/_apis/git/repositories/%s/pullRequests/%d/threads/%d/comments?api-version=7.1",
+		c.BaseURL(), c.Project(), repoID, prID, threadID,
+	)
+	body := map[string]any{"parentCommentId": 1, "content": content, "commentType": "text"}
+	var result struct {
+		ID int `json:"id"`
+	}
+	if err := c.post(u, body, &result); err != nil {
+		return 0, err
+	}
+	return result.ID, nil
+}
+
 // SetPRVote records a reviewer's vote on a pull request: 10 approve, 5 approve
 // with suggestions, 0 reset, -5 wait for author, -10 reject. isRequired is sent
 // back as the reviewer already has it, since the PUT replaces the record.

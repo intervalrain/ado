@@ -11,11 +11,13 @@ import (
 
 const CommentRequestName = "CommentPR"
 
-// CommentPRRequest posts one new comment thread on a pull request. The PR is
-// looked up by ID across the project, so it works from any directory.
+// CommentPRRequest posts one new comment thread on a pull request, or, with
+// ThreadID, a reply in that existing thread. The PR is looked up by ID across
+// the project, so it works from any directory.
 type CommentPRRequest struct {
-	PRID    int
-	Content string
+	PRID     int
+	ThreadID int
+	Content  string
 }
 
 func (r *CommentPRRequest) RequestName() string { return CommentRequestName }
@@ -36,6 +38,14 @@ func (h *CommentPRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wr
 	p, err := h.client.GetPullRequest(r.PRID)
 	if err != nil {
 		return fmt.Errorf("get PR #%d: %w", r.PRID, err)
+	}
+	if r.ThreadID > 0 {
+		if _, err := h.client.ReplyPRThread(p.Repository.ID, p.ID, r.ThreadID, r.Content); err != nil {
+			return fmt.Errorf("reply in thread %d of PR #%d: %w", r.ThreadID, r.PRID, err)
+		}
+		fmt.Fprintf(w, "Reply added to thread %d of PR #%d (%s)\n%s\n",
+			r.ThreadID, p.ID, p.Repository.Name, h.client.PRWebURL(p.Repository.Name, p.ID))
+		return nil
 	}
 	id, err := h.client.CreatePRThread(p.Repository.ID, p.ID, r.Content)
 	if err != nil {

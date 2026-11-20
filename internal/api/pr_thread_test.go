@@ -97,3 +97,44 @@ func TestListPRThreads_ReturnsReviewThreadsWithoutSystemNoise(t *testing.T) {
 		t.Errorf("thread 3 = %+v", threads[1])
 	}
 }
+
+// A reply belongs under the reviewer's thread, not in a new one: a new thread
+// loses the context and leaves the original unanswered.
+func TestReplyPRThread_PostsTextCommentUnderTheThreadsFirstComment(t *testing.T) {
+	var gotMethod, gotPath string
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 3})
+	}))
+	defer srv.Close()
+
+	c := NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"})
+	id, err := c.ReplyPRThread("w1", 10129, 40033, "Keeping this PR as is.")
+	if err != nil {
+		t.Fatalf("ReplyPRThread: %v", err)
+	}
+	if id != 3 {
+		t.Errorf("comment id = %d, want 3", id)
+	}
+	if gotMethod != http.MethodPost {
+		t.Errorf("method = %s, want POST", gotMethod)
+	}
+	if !strings.HasSuffix(gotPath, "/_apis/git/repositories/w1/pullRequests/10129/threads/40033/comments") {
+		t.Errorf("path = %s", gotPath)
+	}
+	if gotBody["content"] != "Keeping this PR as is." || gotBody["commentType"] != "text" || gotBody["parentCommentId"] != float64(1) {
+		t.Errorf("body = %v", gotBody)
+	}
+}
+
+func TestReplyPRThread_RejectsEmptyContentAndBadThread(t *testing.T) {
+	c := NewClient(&config.Config{Org: "http://unused", Project: "p", PAT: "x"})
+	if _, err := c.ReplyPRThread("w1", 1, 2, " "); err == nil {
+		t.Error("expected an error for an empty reply")
+	}
+	if _, err := c.ReplyPRThread("w1", 1, 0, "x"); err == nil {
+		t.Error("expected an error for thread id 0")
+	}
+}
