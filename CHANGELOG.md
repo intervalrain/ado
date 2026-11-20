@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - `ado pr --vote <id> --as approve|suggest|wait|reject|reset` casts your vote on a PR (keeps your required/optional status); `-d` posts a comment thread first. Works from any directory.
 - `ado search [term...]` finds work items across the whole project by title or tag, with `-t/--type`, `-s/--state`, `--tag`, `--mine`, `--since`, `--top` and `--json`; output matches `ado query`.
 - `ado new -t feature` creates Feature work items (also in the TUI create form).
@@ -25,6 +26,7 @@
 ## [v0.1.0] - 2026-06-07
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR browsing:
 
 - **`ado update <id>`** — change a work item's `--title`, `--state`, `--tags`, `--est`, `--remaining` in a single PATCH. Only the flags you pass are touched, mirroring the inline-editable columns in the query TUI. New `UpdateWorkItemFields` API.
@@ -35,6 +37,7 @@ Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR brow
 ## [v0.0.9] - 2026-06-04
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - Query TUI: batch delete selected work items (`D`) — sends them to the recycle bin after a `y`/`n` confirmation, mirroring the multi-select (Space) → move (`m`) flow. New `DeleteWorkItem` API.
 
 ## [v0.0.8] - 2026-06-04
@@ -61,6 +64,7 @@ Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR brow
 ## [v0.0.6] - 2026-04-23
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - `ado model` command: manage LLM profiles (`add`/`ls`/`select`/`rm`/`current`); profiles stored under `~/.ado/models/`
 - Gemini provider support in LLM layer (alongside Claude/OpenAI/Ollama)
 - TUI profile wizard for creating model profiles from settings screen
@@ -76,6 +80,7 @@ Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR brow
 ## [v0.0.5] - 2026-04-16
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - `/` filter in query TUI — live substring match across all cells, with count shown in title
 - Query rows sorted by ID on load
 - Per-row State coloring (active/new/closed/resolved/removed)
@@ -86,12 +91,14 @@ Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR brow
 ## [v0.0.4] - 2026-04-15
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - Parent link support in `ado new` — `--parent/-p <id>` flag and new Parent step in TUI create wizard
 - File-based logging across mediator, HTTP client, and TUI entry points (`internal/logging/logger.go`)
 
 ## [v0.0.3] - 2026-04-14
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - Pipeline monitor feature in TUI (`internal/tui/pipeline.go`)
 - Summary report save-to-file flow with editable path in TUI
 - Press Enter on saved screen to open the report folder in OS file manager
@@ -108,6 +115,7 @@ Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR brow
 ## [v0.0.2] - 2026-04-08
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - Makefile with `build`, `install`, `cross`, `snapshot`, `release`, `clean` targets
 - goreleaser configuration for multi-platform releases (linux/darwin/windows × amd64/arm64)
 - Prerequisites and Quick Start sections in README
@@ -118,6 +126,7 @@ Bring the `ado` CLI up to parity with the TUI for work-item mutation and PR brow
 ## [v0.0.1] - 2026-04-07
 
 ### Added
+- `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - Azure DevOps CLI with CQRS + MediatR architecture
 - `ado query` — list work items from saved queries
 - `ado new` — create work items (task, bug, epic, issue, user story)

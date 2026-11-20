@@ -76,7 +76,8 @@ Examples:
   ado pr --vote 7308 --as wait -d "$(cat review.md)"
   ado pr --abandon 7308
   ado pr --update 7308 -d "$(cat pr.md)"
-  ado pr --update 7308 --title "fix(api): new title"`,
+  ado pr --update 7308 --title "fix(api): new title"
+  ado pr --update 7308 -r "Jane Doe" -o "John Roe"   # add reviewers`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if prAbandon > 0 {
 			if prVote > 0 || prComment > 0 || prShow > 0 || prUpdate > 0 || len(args) > 0 {
@@ -128,6 +129,8 @@ Examples:
 				PRID:        prUpdate,
 				Title:       title,
 				Description: prDesc,
+				Reviewer:    prReviewer,
+				OptReviewer: prOptional,
 			}
 			return mediator.Send(context.Background(), req, os.Stdout)
 		}

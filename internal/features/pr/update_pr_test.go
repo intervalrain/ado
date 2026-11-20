@@ -1,0 +1,77 @@
+package pr
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/rainhu/ado/internal/api"
+	"github.com/rainhu/ado/internal/config"
+)
+
+// `ado pr --update <id> -r <reviewer>` silently ignored -r (tool-gaps): a reviewer
+// could only be set when the PR was created. Updating with reviewers alone must add
+// them and must not PATCH the PR, so title and description stay as they are.
+func TestUpdatePR_AddsReviewersWithoutPatchingThePR(t *testing.T) {
+	var reviewerPuts []map[string]any
+	var putPaths []string
+	patched := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/_apis/git/repositories"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": []map[string]any{{"id": "w1", "name": "IoT-Platform.wiki"}}})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/_apis/identitypicker/identities"):
+			var q map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&q)
+			id := map[string]any{"localId": "id-" + q["query"].(string), "displayName": "User " + q["query"].(string)}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{{"identities": []map[string]any{id}}}})
+		case r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/pullrequests/10104/reviewers/"):
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			reviewerPuts = append(reviewerPuts, b)
+			putPaths = append(putPaths, r.URL.Path)
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		case r.Method == http.MethodPatch:
+			patched = true
+			_ = json.NewEncoder(w).Encode(map[string]any{"pullRequestId": 10104})
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	h := NewUpdatePRHandler(api.NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"}))
+	var out bytes.Buffer
+	err := h.update(&out, "IoT-Platform.wiki", &UpdatePRRequest{PRID: 10104, Reviewer: "req", OptReviewer: "opt"})
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if patched {
+		t.Error("PR was PATCHed although only reviewers were passed")
+	}
+	if len(reviewerPuts) != 2 {
+		t.Fatalf("reviewer PUTs = %d, want 2", len(reviewerPuts))
+	}
+	if !strings.HasSuffix(putPaths[0], "/reviewers/id-req") || reviewerPuts[0]["isRequired"] != true {
+		t.Errorf("required reviewer: path %s body %v", putPaths[0], reviewerPuts[0])
+	}
+	if !strings.HasSuffix(putPaths[1], "/reviewers/id-opt") || reviewerPuts[1]["isRequired"] != false {
+		t.Errorf("optional reviewer: path %s body %v", putPaths[1], reviewerPuts[1])
+	}
+	for _, want := range []string{"Added required reviewer: User req", "Added optional reviewer: User opt", "Updated PR #10104"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output missing %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestUpdatePR_NothingToUpdate(t *testing.T) {
+	h := NewUpdatePRHandler(nil)
+	if err := h.update(&bytes.Buffer{}, "r", &UpdatePRRequest{PRID: 1}); err == nil {
+		t.Error("want an error when no field is passed")
+	}
+}

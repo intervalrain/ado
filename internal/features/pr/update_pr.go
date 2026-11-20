@@ -13,11 +13,14 @@ import (
 const UpdateRequestName = "UpdatePR"
 
 // UpdatePRRequest edits an existing pull request. Only the non-empty fields are
-// sent, so updating a description never disturbs the title.
+// sent, so updating a description never disturbs the title. Reviewers are added
+// to the ones the PR already has; none is removed.
 type UpdatePRRequest struct {
 	PRID        int
 	Title       string
 	Description string
+	Reviewer    string
+	OptReviewer string
 }
 
 func (r *UpdatePRRequest) RequestName() string { return UpdateRequestName }
@@ -32,13 +35,25 @@ func NewUpdatePRHandler(client *api.Client) *UpdatePRHandler {
 
 func (h *UpdatePRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
 	r := req.(*UpdatePRRequest)
-
-	if r.Title == "" && r.Description == "" {
-		return fmt.Errorf("nothing to update: pass --title or --desc")
+	if err := r.validate(); err != nil {
+		return err
 	}
-
 	repoName, err := git.RepoName()
 	if err != nil {
+		return err
+	}
+	return h.update(w, repoName, r)
+}
+
+func (r *UpdatePRRequest) validate() error {
+	if r.Title == "" && r.Description == "" && r.Reviewer == "" && r.OptReviewer == "" {
+		return fmt.Errorf("nothing to update: pass --title, --desc, -r or -o")
+	}
+	return nil
+}
+
+func (h *UpdatePRHandler) update(w io.Writer, repoName string, r *UpdatePRRequest) error {
+	if err := r.validate(); err != nil {
 		return err
 	}
 
@@ -47,26 +62,47 @@ func (h *UpdatePRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wri
 		return err
 	}
 
-	updated, err := h.client.UpdatePullRequest(api.UpdatePullRequestInput{
-		RepoID:      repoID,
-		PRID:        r.PRID,
-		Title:       r.Title,
-		Description: r.Description,
-	})
-	if err != nil {
-		return fmt.Errorf("update PR #%d: %w", r.PRID, err)
-	}
-
 	var changed []string
-	if r.Title != "" {
-		changed = append(changed, "title")
+	title := ""
+	if r.Title != "" || r.Description != "" {
+		updated, err := h.client.UpdatePullRequest(api.UpdatePullRequestInput{
+			RepoID:      repoID,
+			PRID:        r.PRID,
+			Title:       r.Title,
+			Description: r.Description,
+		})
+		if err != nil {
+			return fmt.Errorf("update PR #%d: %w", r.PRID, err)
+		}
+		title = updated.Title
+		if r.Title != "" {
+			changed = append(changed, "title")
+		}
+		if r.Description != "" {
+			changed = append(changed, "description")
+		}
 	}
-	if r.Description != "" {
-		changed = append(changed, "description")
-	}
-	fmt.Fprintf(w, "Updated PR #%d (%s): %s\n", updated.ID, joinWords(changed), updated.Title)
-	fmt.Fprintf(w, "\n%s\n", h.client.PRWebURL(repoName, updated.ID))
 
+	for _, rv := range []struct {
+		name     string
+		required bool
+	}{{r.Reviewer, true}, {r.OptReviewer, false}} {
+		if rv.name == "" {
+			continue
+		}
+		label, err := addPRReviewer(h.client, w, repoID, r.PRID, rv.name, rv.required)
+		if err != nil {
+			return fmt.Errorf("add reviewer %q to PR #%d: %w", rv.name, r.PRID, err)
+		}
+		changed = append(changed, label+" reviewer")
+	}
+
+	if title != "" {
+		fmt.Fprintf(w, "Updated PR #%d (%s): %s\n", r.PRID, joinWords(changed), title)
+	} else {
+		fmt.Fprintf(w, "Updated PR #%d (%s)\n", r.PRID, joinWords(changed))
+	}
+	fmt.Fprintf(w, "\n%s\n", h.client.PRWebURL(repoName, r.PRID))
 	return nil
 }
 

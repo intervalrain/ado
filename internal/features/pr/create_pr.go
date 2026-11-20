@@ -128,17 +128,24 @@ func (h *CreatePRHandler) resolveRepoID(repoName string) (string, error) {
 }
 
 func (h *CreatePRHandler) addReviewer(w io.Writer, repoID string, prID int, name string, required bool) error {
-	identity, err := h.client.SearchIdentity(name)
+	_, err := addPRReviewer(h.client, w, repoID, prID, name, required)
+	return err
+}
+
+// addPRReviewer resolves a display name or email and adds it as a reviewer.
+// It returns "required" or "optional" for the caller's summary line.
+func addPRReviewer(client *api.Client, w io.Writer, repoID string, prID int, name string, required bool) (string, error) {
+	identity, err := client.SearchIdentity(name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	label := "optional"
 	if required {
 		label = "required"
 	}
-	if err := h.client.AddPRReviewer(repoID, prID, identity.ID, required); err != nil {
-		return err
+	if err := client.AddPRReviewer(repoID, prID, identity.ID, required); err != nil {
+		return "", err
 	}
 	fmt.Fprintf(w, "Added %s reviewer: %s\n", label, identity.DisplayName)
-	return nil
+	return label, nil
 }
