@@ -22,8 +22,31 @@ type WorkItem struct {
 // Relation is a link on a work item. Rel "System.LinkTypes.Hierarchy-Reverse"
 // points at the item's parent.
 type Relation struct {
-	Rel string `json:"rel"`
-	URL string `json:"url"`
+	Rel        string         `json:"rel"`
+	URL        string         `json:"url"`
+	Attributes map[string]any `json:"attributes,omitempty"`
+}
+
+// AttachedFileRel is the relation type of a file attached to a work item.
+const AttachedFileRel = "AttachedFile"
+
+// Attachment is a file attached to a work item.
+type Attachment struct {
+	Name string
+	URL  string
+}
+
+// Attachments returns the files attached to the item, in relation order.
+func (wi *WorkItem) Attachments() []Attachment {
+	var out []Attachment
+	for _, rel := range wi.Relations {
+		if rel.Rel != AttachedFileRel {
+			continue
+		}
+		name, _ := rel.Attributes["name"].(string)
+		out = append(out, Attachment{Name: name, URL: rel.URL})
+	}
+	return out
 }
 
 // ParentRel is the relation type that links a work item to its parent.

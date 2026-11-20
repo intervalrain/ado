@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/rainhu/ado/internal/api"
@@ -17,6 +19,8 @@ const RequestName = "ShowWorkItem"
 type ShowWorkItemRequest struct {
 	IDs  []int
 	JSON bool
+	// AttachmentsDir, when set, receives every attachment of the shown items.
+	AttachmentsDir string
 }
 
 func (r *ShowWorkItemRequest) RequestName() string { return RequestName }
@@ -66,8 +70,50 @@ func (h *ShowWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w io
 			continue
 		}
 		printWorkItem(w, wi)
+		if r.AttachmentsDir != "" {
+			if err := h.saveAttachments(wi, r.AttachmentsDir, w); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
 	}
 	return firstErr
+}
+
+// saveAttachments writes each attachment of wi into dir under its own base
+// name, so a name carrying a path cannot write outside dir.
+func (h *ShowWorkItemHandler) saveAttachments(wi *api.WorkItem, dir string, w io.Writer) error {
+	atts := wi.Attachments()
+	if len(atts) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	for _, a := range atts {
+		path := filepath.Join(dir, safeAttachmentName(a.Name))
+		f, err := os.Create(path)
+		if err != nil {
+			return fmt.Errorf("create %s: %w", path, err)
+		}
+		err = h.client.DownloadAttachment(a.URL, f)
+		closeErr := f.Close()
+		if err != nil {
+			return fmt.Errorf("download %s of #%d: %w", a.Name, wi.ID, err)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("write %s: %w", path, closeErr)
+		}
+		fmt.Fprintf(w, "Saved %s\n", path)
+	}
+	return nil
+}
+
+func safeAttachmentName(name string) string {
+	base := filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	if base == "." || base == ".." || base == "/" || base == "" {
+		return "attachment"
+	}
+	return base
 }
 
 func printWorkItem(w io.Writer, wi *api.WorkItem) {
@@ -93,6 +139,13 @@ func printWorkItem(w io.Writer, wi *api.WorkItem) {
 	printSection(w, "Description", f.Description)
 	printSection(w, "Repro Steps", f.ReproSteps)
 	printSection(w, "Acceptance Criteria", f.AcceptanceCriteria)
+
+	if atts := wi.Attachments(); len(atts) > 0 {
+		fmt.Fprint(w, "\nAttachments:\n")
+		for _, a := range atts {
+			fmt.Fprintf(w, "  %s  %s\n", a.Name, a.URL)
+		}
+	}
 }
 
 func printSection(w io.Writer, title, html string) {

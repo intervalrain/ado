@@ -63,6 +63,26 @@ func (c *Client) do(req *http.Request, result any) error {
 	return nil
 }
 
+// DownloadAttachment streams the raw body of a work item attachment URL to w.
+func (c *Client) DownloadAttachment(url string, w io.Writer) error {
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth("", c.cfg.PAT)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("API %d: %s", resp.StatusCode, string(body))
+	}
+	_, err = io.Copy(w, resp.Body)
+	return err
+}
+
 func (c *Client) get(url string, result any) error {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
