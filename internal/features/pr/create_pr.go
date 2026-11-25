@@ -19,6 +19,7 @@ type CreatePRRequest struct {
 	Reviewer     string
 	OptReviewer  string
 	AutoComplete bool
+	Draft        bool
 }
 
 func (r *CreatePRRequest) RequestName() string { return CreateRequestName }
@@ -73,12 +74,17 @@ func (h *CreatePRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wri
 		Description:  r.Description,
 		SourceBranch: srcBranch,
 		TargetBranch: targetBranch,
+		IsDraft:      r.Draft,
 	})
 	if err != nil {
 		return fmt.Errorf("create PR: %w", err)
 	}
 
-	fmt.Fprintf(w, "Created PR #%d: %s\n", pr.ID, pr.Title)
+	if r.Draft {
+		fmt.Fprintf(w, "Created draft PR #%d: %s\n", pr.ID, pr.Title)
+	} else {
+		fmt.Fprintf(w, "Created PR #%d: %s\n", pr.ID, pr.Title)
+	}
 
 	// Add required reviewer
 	if r.Reviewer != "" {

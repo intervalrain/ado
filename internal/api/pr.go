@@ -228,6 +228,7 @@ type CreatePullRequestInput struct {
 	Description  string
 	SourceBranch string
 	TargetBranch string
+	IsDraft      bool
 }
 
 // CreatePullRequest creates a new pull request.
@@ -241,6 +242,9 @@ func (c *Client) CreatePullRequest(input CreatePullRequestInput) (*PullRequest, 
 		"targetRefName": "refs/heads/" + input.TargetBranch,
 		"title":         input.Title,
 		"description":   input.Description,
+	}
+	if input.IsDraft {
+		body["isDraft"] = true
 	}
 	var pr PullRequest
 	if err := c.post(u, body, &pr); err != nil {

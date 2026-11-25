@@ -15,6 +15,7 @@ var (
 	prReviewer     string
 	prOptional     string
 	prAutoComplete bool
+	prDraft        bool
 
 	prAssigned bool
 	prCreated  bool
@@ -72,6 +73,7 @@ Examples:
   ado pr --show 7308 --json
   ado pr "Add login feature" -n main -r "John Doe" -o "Jane Doe" --auto-complete
   ado pr "Fix bug" -d "Fixes issue #123"
+  ado pr "Fix bug" -d "Fixes issue #123" --draft
   ado pr --comment 7308 -d "$(cat review.md)"
   ado pr --comment 7308 --thread 40033 -d "Fixed in abc123."   # reply in a thread
   ado pr --vote 7308 --as approve
@@ -155,6 +157,7 @@ Examples:
 			Reviewer:     prReviewer,
 			OptReviewer:  prOptional,
 			AutoComplete: prAutoComplete,
+			Draft:        prDraft,
 		}
 		return mediator.Send(context.Background(), req, os.Stdout)
 	},
@@ -181,6 +184,7 @@ func init() {
 	prCmd.Flags().StringVarP(&prReviewer, "reviewer", "r", "", "required reviewer (display name or email)")
 	prCmd.Flags().StringVarP(&prOptional, "optional", "o", "", "optional reviewer (display name or email)")
 	prCmd.Flags().BoolVar(&prAutoComplete, "auto-complete", false, "set auto-complete (squash merge, delete source branch)")
+	prCmd.Flags().BoolVar(&prDraft, "draft", false, "create the PR as a draft (no reviewer is notified until it is published)")
 	prCmd.Flags().IntVar(&prUpdate, "update", 0, "update the PR with this ID instead of creating one")
 	prCmd.Flags().StringVar(&prTitle, "title", "", "new title, used with --update")
 	prCmd.Flags().IntVar(&prShow, "show", 0, "show full details of the PR with this ID")
