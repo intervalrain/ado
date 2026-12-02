@@ -1,6 +1,6 @@
 # ado — Azure DevOps CLI
 
-[繁體中文](#繁體中文) | [English](#english)
+[Cheat sheet · 指令速查](#cheat-sheet--指令速查) | [繁體中文](#繁體中文) | [English](#english)
 
 ---
 
@@ -12,6 +12,42 @@
 > This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation, version 3.
+
+---
+
+## Cheat sheet · 指令速查
+
+Every command and flag at a glance; details per command below ([繁體中文](#cli-指令) / [English](#cli-commands)).
+`<id>` is a work item ID unless the row says PR. `cmd/cheatsheet_test.go` fails when a command or flag is missing here.
+
+<!-- cheat:start -->
+| Command | What it does | Flags |
+|---|---|---|
+| `ado query` | Run a saved query and list its work items | `-i/--id <name or id>`, `--json` |
+| `ado show <id> [id...]` | Show work items in full, with description and attachments | `--attachments <dir>` (save attached files), `--json` |
+| `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
+| `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est 6`, `-p/--parent <id>`, `--tags "a;b"` |
+| `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
+| `ado update <id>` | Re-home: assignee, area, iteration, parent, PRs, comment | `-a/--assign <name or email>` (`""` unassigns), `--area`, `-i/--iteration`, `-p/--parent <id>` (`0` unlinks), `--link-pr <pr,...>`, `-c/--comment` |
+| `ado move <id> [id...]` | Move work items to an iteration | `--current` (team's current sprint), `-i/--iteration <name or path>` |
+| `ado rm <id> [id...]` | Send work items to the recycle bin (alias `delete`) | `-y/--yes` (skip the prompt) |
+| `ado pr` | List PRs (default: I'm a required reviewer) | `--required`, `--created`, `--assigned`, `--repo <name>` |
+| `ado pr --show <pr>` | Show one PR: status, branches, votes, work items, review threads | `--show <pr>`, `--json` |
+| `ado pr [title]` | Create a PR from the current branch | `-n/--branch <target>`, `-d/--desc`, `-r/--reviewer` (required), `-o/--optional`, `--draft`, `--auto-complete` (squash merge) |
+| `ado pr --update <pr>` | Edit a PR's title or description, add reviewers | `--update <pr>`, `--title`, `-d/--desc`, `-r/--reviewer`, `-o/--optional` |
+| `ado pr --comment <pr>` | Open a comment thread, or reply in one | `--comment <pr>`, `-d/--desc <markdown>`, `--thread <id>` (reply) |
+| `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
+| `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
+| `ado pipeline` | List pipelines with their latest build, or one pipeline's builds | `-i/--id <definition id>`, `-t/--top 5` |
+| `ado commits` | Preview the git commits `ado summary` would collect | `-d/--days 7`, `-r/--repos a,b`, `-a/--author a,b`, `--raw` |
+| `ado summary` | Generate a weekly report from commits and work items via the LLM | `-d/--days 7`, `-r/--repos a,b`, `-t/--template <file>` |
+| `ado model add <name> <provider> <model>` | Add an LLM profile (claude, openai, gemini, ollama) | `--api-key`, `--base-url` (ollama), `-d/--description`, `--max-tokens 4096` |
+| `ado model ls` | List model profiles (alias `ado models`) | |
+| `ado model select <name>` | Make a profile the active one | |
+| `ado model current` | Print the active profile | |
+| `ado model rm <name>` | Remove a profile | |
+| `ado tui` | Open the interactive TUI | `-i/--id <query name or id>` |
+<!-- cheat:end -->
 
 ---
 
