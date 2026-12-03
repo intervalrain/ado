@@ -2,6 +2,8 @@ package api
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 type QueryResult struct {
@@ -51,6 +53,19 @@ func (wi *WorkItem) Attachments() []Attachment {
 
 // ParentRel is the relation type that links a work item to its parent.
 const ParentRel = "System.LinkTypes.Hierarchy-Reverse"
+
+// ParentID returns the ID of the item's parent, or 0 when it has none.
+func (wi *WorkItem) ParentID() int {
+	for _, rel := range wi.Relations {
+		if rel.Rel != ParentRel {
+			continue
+		}
+		i := strings.LastIndex(rel.URL, "/")
+		id, _ := strconv.Atoi(rel.URL[i+1:])
+		return id
+	}
+	return 0
+}
 
 type WorkItemFields struct {
 	Title            string   `json:"System.Title"`

@@ -36,3 +36,27 @@ func TestSafeAttachmentName_KeepsTheBaseNameOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintWorkItem_ShowsTheParent(t *testing.T) {
+	wi := &api.WorkItem{ID: 2, Relations: []api.Relation{
+		{Rel: api.ParentRel, URL: "https://x/_apis/wit/workItems/7"},
+	}}
+	wi.Fields.Title = "t"
+	var buf bytes.Buffer
+	printWorkItem(&buf, wi)
+	if !strings.Contains(buf.String(), "Parent:     #7") {
+		t.Errorf("output has no parent line\n---\n%s", buf.String())
+	}
+}
+
+func TestToJSONItem_CarriesTheParent(t *testing.T) {
+	wi := &api.WorkItem{ID: 2, Relations: []api.Relation{
+		{Rel: api.ParentRel, URL: "https://x/_apis/wit/workItems/7"},
+	}}
+	if got := toJSONItem(wi).Parent; got == nil || *got != 7 {
+		t.Errorf("Parent = %v, want 7", got)
+	}
+	if got := toJSONItem(&api.WorkItem{ID: 3}).Parent; got != nil {
+		t.Errorf("Parent without a parent link = %v, want nil", *got)
+	}
+}

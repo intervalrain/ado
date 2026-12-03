@@ -41,6 +41,7 @@ type jsonItem struct {
 	Tags               string   `json:"tags"`
 	AssignedTo         string   `json:"assignedTo"`
 	IterationPath      string   `json:"iterationPath"`
+	Parent             *int     `json:"parent"`
 	Estimate           *float64 `json:"estimate"`
 	Remaining          *float64 `json:"remaining"`
 	Description        string   `json:"description"`
@@ -128,6 +129,9 @@ func printWorkItem(w io.Writer, wi *api.WorkItem) {
 	printField("State", f.State)
 	printField("Assigned", f.AssignedTo.DisplayName)
 	printField("Iteration", f.IterationPath)
+	if p := wi.ParentID(); p != 0 {
+		printField("Parent", fmt.Sprintf("#%d", p))
+	}
 	printField("Tags", f.Tags)
 	if f.OriginalEstimate > 0 {
 		printField("Estimate", fmt.Sprintf("%.1f", f.OriginalEstimate))
@@ -167,30 +171,37 @@ func (h *ShowWorkItemHandler) writeJSON(ids []int, w io.Writer) error {
 			items = append(items, jsonItem{ID: id, Error: err.Error()})
 			continue
 		}
-		f := wi.Fields
-		item := jsonItem{
-			ID:                 wi.ID,
-			Type:               f.WorkItemType,
-			State:              f.State,
-			Title:              f.Title,
-			Tags:               f.Tags,
-			AssignedTo:         f.AssignedTo.DisplayName,
-			IterationPath:      f.IterationPath,
-			Description:        util.HTMLToText(f.Description),
-			ReproSteps:         util.HTMLToText(f.ReproSteps),
-			AcceptanceCriteria: util.HTMLToText(f.AcceptanceCriteria),
-		}
-		if f.OriginalEstimate > 0 {
-			est := f.OriginalEstimate
-			item.Estimate = &est
-		}
-		if f.RemainingWork > 0 {
-			rem := f.RemainingWork
-			item.Remaining = &rem
-		}
-		items = append(items, item)
+		items = append(items, toJSONItem(wi))
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(items)
+}
+
+func toJSONItem(wi *api.WorkItem) jsonItem {
+	f := wi.Fields
+	item := jsonItem{
+		ID:                 wi.ID,
+		Type:               f.WorkItemType,
+		State:              f.State,
+		Title:              f.Title,
+		Tags:               f.Tags,
+		AssignedTo:         f.AssignedTo.DisplayName,
+		IterationPath:      f.IterationPath,
+		Description:        util.HTMLToText(f.Description),
+		ReproSteps:         util.HTMLToText(f.ReproSteps),
+		AcceptanceCriteria: util.HTMLToText(f.AcceptanceCriteria),
+	}
+	if p := wi.ParentID(); p != 0 {
+		item.Parent = &p
+	}
+	if f.OriginalEstimate > 0 {
+		est := f.OriginalEstimate
+		item.Estimate = &est
+	}
+	if f.RemainingWork > 0 {
+		rem := f.RemainingWork
+		item.Remaining = &rem
+	}
+	return item
 }

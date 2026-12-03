@@ -56,3 +56,18 @@ func TestDownloadAttachment_ReportsNon2xx(t *testing.T) {
 		t.Fatalf("err = %v, want a 404 error", err)
 	}
 }
+
+// A PR links Tasks; reporting it under its User Story, Feature and Epic
+// needs each item's parent.
+func TestWorkItemParentID_ReadsTheHierarchyReverseLink(t *testing.T) {
+	wi := &WorkItem{Relations: []Relation{
+		{Rel: "AttachedFile", URL: "https://x/_apis/wit/attachments/a1"},
+		{Rel: ParentRel, URL: "https://x/_apis/wit/workItems/4242"},
+	}}
+	if got := wi.ParentID(); got != 4242 {
+		t.Errorf("ParentID() = %d, want 4242", got)
+	}
+	if got := (&WorkItem{}).ParentID(); got != 0 {
+		t.Errorf("ParentID() without a parent = %d, want 0", got)
+	}
+}
