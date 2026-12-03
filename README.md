@@ -24,7 +24,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | Command | What it does | Flags |
 |---|---|---|
 | `ado query` | Run a saved query and list its work items | `-i/--id <name or id>`, `--json` |
-| `ado show <id> [id...]` | Show work items in full, with description and attachments | `--attachments <dir>` (save attached files), `--json` |
+| `ado show <id> [id...]` | Show work items in full, with parent, description and attachments | `--attachments <dir>` (save attached files), `--json` |
 | `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
 | `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est 6`, `-p/--parent <id>`, `--tags "a;b"` |
 | `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
@@ -34,7 +34,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado pr` | List PRs (default: I'm a required reviewer) | `--required`, `--created`, `--assigned`, `--repo <name>` |
 | `ado pr --show <pr>` | Show one PR: status, branches, votes, work items, review threads | `--show <pr>`, `--json` |
 | `ado pr [title]` | Create a PR from the current branch | `-n/--branch <target>`, `-d/--desc`, `-r/--reviewer` (required), `-o/--optional`, `--draft`, `--auto-complete` (squash merge) |
-| `ado pr --update <pr>` | Edit a PR's title or description, add reviewers | `--update <pr>`, `--title`, `-d/--desc`, `-r/--reviewer`, `-o/--optional` |
+| `ado pr --update <pr>` | Edit a PR's title or description, retarget it, add reviewers | `--update <pr>`, `--title`, `-d/--desc`, `-n/--branch` (new target), `-r/--reviewer`, `-o/--optional` |
 | `ado pr --comment <pr>` | Open a comment thread, or reply in one | `--comment <pr>`, `-d/--desc <markdown>`, `--thread <id>` (reply) |
 | `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
 | `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
@@ -146,16 +146,18 @@ ado query -i <query-id>
 
 #### `ado show <id> [id...]` — 檢視工作項目詳細內容
 
-顯示工作項目的完整內容：標題、狀態、負責人、迭代、標籤、工時,以及 rich-text 欄位（Description、Bug 的 Repro Steps、User Story 的 Acceptance Criteria）轉為純文字呈現。
+顯示工作項目的完整內容：標題、狀態、負責人、迭代、parent（`#id`，JSON 為 `parent`）、標籤、工時,以及 rich-text 欄位（Description、Bug 的 Repro Steps、User Story 的 Acceptance Criteria）轉為純文字呈現。
 
 ```bash
 ado show 1234
 ado show 1234 5678
 ado show 1234 --json
+ado show 1234 --attachments ./files
 ```
 
 | 旗標 | 說明 |
 |------|------|
+| `--attachments <dir>` | 把附件存到指定目錄 |
 | `--json` | 以 JSON 輸出 |
 
 #### `ado search [term...]` — 搜尋整個專案的工作項目
@@ -291,11 +293,17 @@ ado pr --comment 7308 -d "$(cat review.md)"
 ado pr --vote 7308 --as approve
 ado pr --abandon 7308
 
+# 修改既有 PR：標題、描述、加審查者；-n 改目標分支（例如 stacked PR 的 base 合併後改指向 develop）
+ado pr --update 7308 -n develop
+
 # 從目前分支建立 PR
 ado pr "新增登入功能" -r "John Doe"
 
 # 建立 PR 並啟用自動完成
 ado pr "修復 #123" -d "修正問題描述" --auto-complete
+
+# 建立 draft PR
+ado pr "WIP: 新功能" --draft
 ```
 
 | 旗標 | 說明 | 預設值 |
@@ -309,7 +317,9 @@ ado pr "修復 #123" -d "修正問題描述" --auto-complete
 | `--comment <id>` | 在指定 PR 新增一則留言 thread（內容來自 `-d`） | |
 | `--vote <id> --as <vote>` | 對指定 PR 投票：approve / suggest / wait / reject / reset；有 `-d` 會先留言 | |
 | `--abandon <id>` | 放棄（abandon）指定的 active PR，任何目錄都可執行 | |
-| `-n, --branch` | 目標分支 | repo 預設分支 |
+| `--update <id>` | 修改指定 PR：`--title`、`-d`、`-n`（改目標分支）、`-r`/`-o`（加審查者） | |
+| `--draft` | 以 draft 建立 PR | false |
+| `-n, --branch` | 目標分支（搭配 `--update` 為改目標分支） | repo 預設分支 |
 | `-d, --desc` | PR 描述 | |
 | `-r, --reviewer` | 必要審查者（名稱或 email） | |
 | `-o, --optional` | 選擇性審查者 | |
@@ -647,16 +657,18 @@ ado query -i <query-id>
 
 #### `ado show <id> [id...]` — Show work item details
 
-Show the full details of one or more work items: title, state, assignee, iteration, tags, hours, and rich-text fields (Description, Repro Steps for bugs, Acceptance Criteria for user stories) rendered as plain text.
+Show the full details of one or more work items: title, state, assignee, iteration, parent (`#id`; `parent` in JSON), tags, hours, and rich-text fields (Description, Repro Steps for bugs, Acceptance Criteria for user stories) rendered as plain text.
 
 ```bash
 ado show 1234
 ado show 1234 5678
 ado show 1234 --json
+ado show 1234 --attachments ./files
 ```
 
 | Flag | Description |
 |------|-------------|
+| `--attachments <dir>` | Save the attached files into the directory |
 | `--json` | Output as JSON |
 
 #### `ado search [term...]` — Find work items across the project
@@ -791,11 +803,17 @@ ado pr --show 7308 --json
 ado pr --comment 7308 -d "$(cat review.md)"
 ado pr --vote 7308 --as approve
 
+# Edit an existing PR: title, description, reviewers; -n retargets it (e.g. a stacked PR onto develop once its base merged)
+ado pr --update 7308 -n develop
+
 # Create PR from current branch
 ado pr "Add login feature" -r "John Doe"
 
 # Create PR with auto-complete
 ado pr "Fix #123" -d "Fix description" --auto-complete
+
+# Create a draft PR
+ado pr "WIP: new feature" --draft
 ```
 
 | Flag | Description | Default |
@@ -808,7 +826,9 @@ ado pr "Fix #123" -d "Fix description" --auto-complete
 | `--json` | Output as JSON (with `--show`) | |
 | `--comment <id>` | Add a comment thread (text from `-d`) to the given PR | |
 | `--vote <id> --as <vote>` | Vote on the given PR: approve / suggest / wait / reject / reset; with `-d`, comment first | |
-| `-n, --branch` | Target branch | repo default branch |
+| `--update <id>` | Edit the given PR: `--title`, `-d`, `-n` (retarget), `-r`/`-o` (add reviewers) | |
+| `--draft` | Create the PR as a draft | false |
+| `-n, --branch` | Target branch (with `--update`: the new target) | repo default branch |
 | `-d, --desc` | PR description | |
 | `-r, --reviewer` | Required reviewer (name or email) | |
 | `-o, --optional` | Optional reviewer | |
