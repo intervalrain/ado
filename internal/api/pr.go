@@ -210,6 +210,8 @@ func (c *Client) SearchIdentity(query string) (*IdentitySearchResult, error) {
 		"identityTypes":   []string{"user"},
 		"operationScopes": []string{"ims", "source"},
 		"options":         map[string]any{"MinResults": 1, "MaxResults": 5},
+		// Without properties the picker returns displayName as null.
+		"properties": []string{"DisplayName", "SignInAddress"},
 	}
 	var resp identitySearchResponse
 	if err := c.post(u, body, &resp); err != nil {
