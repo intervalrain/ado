@@ -30,6 +30,7 @@ var (
 
 	prComment int
 	prThread  int
+	prResolve bool
 
 	prAbandon int
 
@@ -76,6 +77,7 @@ Examples:
   ado pr "Fix bug" -d "Fixes issue #123" --draft
   ado pr --comment 7308 -d "$(cat review.md)"
   ado pr --comment 7308 --thread 40033 -d "Fixed in abc123."   # reply in a thread
+  ado pr --comment 7308 --thread 40033 -d "Fixed." --resolve   # reply and resolve it
   ado pr --vote 7308 --as approve
   ado pr --vote 7308 --as wait -d "$(cat review.md)"
   ado pr --abandon 7308
@@ -107,14 +109,17 @@ Examples:
 		if prThread > 0 && prComment <= 0 {
 			return fmt.Errorf("--thread is only used with --comment")
 		}
+		if prResolve && (prComment <= 0 || prThread <= 0) {
+			return fmt.Errorf("--resolve is only used with --comment <pr> --thread <id>")
+		}
 		if prComment > 0 {
 			if prShow > 0 || prUpdate > 0 || len(args) > 0 {
 				return fmt.Errorf("--comment cannot be combined with --show, --update or a title")
 			}
-			if prDesc == "" {
+			if prDesc == "" && !prResolve {
 				return fmt.Errorf("--comment needs the comment text in -d")
 			}
-			req := &pr.CommentPRRequest{PRID: prComment, ThreadID: prThread, Content: prDesc}
+			req := &pr.CommentPRRequest{PRID: prComment, ThreadID: prThread, Content: prDesc, Resolve: prResolve}
 			return mediator.Send(context.Background(), req, os.Stdout)
 		}
 		if prShow > 0 {
@@ -192,6 +197,7 @@ func init() {
 	prCmd.Flags().IntVar(&prShow, "show", 0, "show full details of the PR with this ID")
 	prCmd.Flags().IntVar(&prComment, "comment", 0, "add a comment thread (text from -d) to the PR with this ID")
 	prCmd.Flags().IntVar(&prThread, "thread", 0, "with --comment: reply in this existing thread instead of opening a new one")
+	prCmd.Flags().BoolVar(&prResolve, "resolve", false, "with --comment --thread: set the thread to fixed (after the reply in -d, if any)")
 	prCmd.Flags().IntVar(&prAbandon, "abandon", 0, "abandon the active PR with this ID")
 	prCmd.Flags().IntVar(&prVote, "vote", 0, "cast your vote on the PR with this ID (with --as)")
 	prCmd.Flags().StringVar(&prVoteAs, "as", "", "vote for --vote: approve, suggest, wait, reject, reset")

@@ -35,7 +35,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado pr --show <pr>` | Show one PR: status, branches, votes, work items, review threads | `--show <pr>`, `--json` |
 | `ado pr [title]` | Create a PR from the current branch | `-n/--branch <target>`, `-d/--desc`, `-r/--reviewer` (required), `-o/--optional`, `--draft`, `--auto-complete` (squash merge) |
 | `ado pr --update <pr>` | Edit a PR's title or description, retarget it, add reviewers | `--update <pr>`, `--title`, `-d/--desc`, `-n/--branch` (new target), `-r/--reviewer`, `-o/--optional` |
-| `ado pr --comment <pr>` | Open a comment thread, or reply in one | `--comment <pr>`, `-d/--desc <markdown>`, `--thread <id>` (reply) |
+| `ado pr --comment <pr>` | Open a comment thread, reply in one, or resolve it | `--comment <pr>`, `-d/--desc <markdown>`, `--thread <id>` (reply), `--resolve` (set the thread to fixed) |
 | `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
 | `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
 | `ado pipeline` | List pipelines with their latest build, or one pipeline's builds | `-i/--id <definition id>`, `-t/--top 5` |
@@ -290,6 +290,8 @@ ado pr --show 7308 --json
 
 # 在 PR 上新增一則留言 thread（markdown，內容來自 -d），任何目錄皆可執行
 ado pr --comment 7308 -d "$(cat review.md)"
+# 在既有 thread 回覆並標為 fixed
+ado pr --comment 7308 --thread 40033 -d "Fixed." --resolve
 ado pr --vote 7308 --as approve
 ado pr --abandon 7308
 
@@ -315,6 +317,8 @@ ado pr "WIP: 新功能" --draft
 | `--show <id>` | 檢視指定 PR 的完整內容 | |
 | `--json` | 以 JSON 輸出（搭配 `--show`） | |
 | `--comment <id>` | 在指定 PR 新增一則留言 thread（內容來自 `-d`） | |
+| `--thread <id>` | 搭配 `--comment`：在既有 thread 回覆 | |
+| `--resolve` | 搭配 `--comment --thread`：把 thread 標為 fixed（有 `-d` 時先回覆） | |
 | `--vote <id> --as <vote>` | 對指定 PR 投票：approve / suggest / wait / reject / reset；有 `-d` 會先留言 | |
 | `--abandon <id>` | 放棄（abandon）指定的 active PR，任何目錄都可執行 | |
 | `--update <id>` | 修改指定 PR：`--title`、`-d`、`-n`（改目標分支）、`-r`/`-o`（加審查者） | |
@@ -801,6 +805,8 @@ ado pr --show 7308 --json
 
 # Add one comment thread (markdown, from -d) to a PR; works from any directory
 ado pr --comment 7308 -d "$(cat review.md)"
+# Reply in an existing thread and mark it fixed
+ado pr --comment 7308 --thread 40033 -d "Fixed." --resolve
 ado pr --vote 7308 --as approve
 
 # Edit an existing PR: title, description, reviewers; -n retargets it (e.g. a stacked PR onto develop once its base merged)
@@ -825,6 +831,8 @@ ado pr "WIP: new feature" --draft
 | `--show <id>` | Show full details of the given PR | |
 | `--json` | Output as JSON (with `--show`) | |
 | `--comment <id>` | Add a comment thread (text from `-d`) to the given PR | |
+| `--thread <id>` | With `--comment`: reply in this existing thread | |
+| `--resolve` | With `--comment --thread`: set the thread to fixed (after the reply in `-d`, if any) | |
 | `--vote <id> --as <vote>` | Vote on the given PR: approve / suggest / wait / reject / reset; with `-d`, comment first | |
 | `--update <id>` | Edit the given PR: `--title`, `-d`, `-n` (retarget), `-r`/`-o` (add reviewers) | |
 | `--draft` | Create the PR as a draft | false |

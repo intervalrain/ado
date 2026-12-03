@@ -492,6 +492,19 @@ func (c *Client) ReplyPRThread(repoID string, prID, threadID int, content string
 	return result.ID, nil
 }
 
+// SetPRThreadStatus sets the status of a PR comment thread (active, fixed,
+// wontFix, closed, byDesign, pending). Only the status is sent.
+func (c *Client) SetPRThreadStatus(repoID string, prID, threadID int, status string) error {
+	if threadID <= 0 {
+		return fmt.Errorf("invalid thread id %d", threadID)
+	}
+	u := fmt.Sprintf(
+		"%s/%s/_apis/git/repositories/%s/pullRequests/%d/threads/%d?api-version=7.1",
+		c.BaseURL(), c.Project(), repoID, prID, threadID,
+	)
+	return c.patchJSON(u, map[string]any{"status": status}, nil)
+}
+
 // SetPRVote records a reviewer's vote on a pull request: 10 approve, 5 approve
 // with suggestions, 0 reset, -5 wait for author, -10 reject. isRequired is sent
 // back as the reviewer already has it, since the PUT replaces the record.
