@@ -81,7 +81,8 @@ Examples:
   ado pr --abandon 7308
   ado pr --update 7308 -d "$(cat pr.md)"
   ado pr --update 7308 --title "fix(api): new title"
-  ado pr --update 7308 -r "Jane Doe" -o "John Roe"   # add reviewers`,
+  ado pr --update 7308 -r "Jane Doe" -o "John Roe"   # add reviewers
+  ado pr --update 7308 -n develop                   # retarget (e.g. a stacked PR)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if prAbandon > 0 {
 			if prVote > 0 || prComment > 0 || prShow > 0 || prUpdate > 0 || len(args) > 0 {
@@ -133,11 +134,12 @@ Examples:
 				title = args[0]
 			}
 			req := &pr.UpdatePRRequest{
-				PRID:        prUpdate,
-				Title:       title,
-				Description: prDesc,
-				Reviewer:    prReviewer,
-				OptReviewer: prOptional,
+				PRID:         prUpdate,
+				Title:        title,
+				Description:  prDesc,
+				Reviewer:     prReviewer,
+				OptReviewer:  prOptional,
+				TargetBranch: prBranch,
 			}
 			return mediator.Send(context.Background(), req, os.Stdout)
 		}

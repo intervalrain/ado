@@ -289,6 +289,8 @@ type UpdatePullRequestInput struct {
 	PRID        int
 	Title       string
 	Description string
+	// TargetBranch retargets the PR (short name, e.g. "develop").
+	TargetBranch string
 }
 
 // UpdatePullRequest edits an open pull request in place. Azure DevOps expects a
@@ -301,8 +303,11 @@ func (c *Client) UpdatePullRequest(input UpdatePullRequestInput) (*PullRequest, 
 	if input.Description != "" {
 		body["description"] = input.Description
 	}
+	if input.TargetBranch != "" {
+		body["targetRefName"] = "refs/heads/" + strings.TrimPrefix(input.TargetBranch, "refs/heads/")
+	}
 	if len(body) == 0 {
-		return nil, fmt.Errorf("nothing to update: pass a title or a description")
+		return nil, fmt.Errorf("nothing to update: pass a title, a description or a target branch")
 	}
 
 	u := fmt.Sprintf(

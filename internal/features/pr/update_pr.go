@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/rainhu/ado/internal/api"
 	"github.com/rainhu/ado/internal/cqrs"
@@ -13,14 +14,16 @@ import (
 const UpdateRequestName = "UpdatePR"
 
 // UpdatePRRequest edits an existing pull request. Only the non-empty fields are
-// sent, so updating a description never disturbs the title. Reviewers are added
+// sent, so updating a description never disturbs the title. TargetBranch retargets
+// the PR, e.g. a stacked PR onto develop once its base has merged. Reviewers are added
 // to the ones the PR already has; none is removed.
 type UpdatePRRequest struct {
-	PRID        int
-	Title       string
-	Description string
-	Reviewer    string
-	OptReviewer string
+	PRID         int
+	Title        string
+	Description  string
+	Reviewer     string
+	OptReviewer  string
+	TargetBranch string
 }
 
 func (r *UpdatePRRequest) RequestName() string { return UpdateRequestName }
@@ -46,8 +49,8 @@ func (h *UpdatePRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wri
 }
 
 func (r *UpdatePRRequest) validate() error {
-	if r.Title == "" && r.Description == "" && r.Reviewer == "" && r.OptReviewer == "" {
-		return fmt.Errorf("nothing to update: pass --title, --desc, -r or -o")
+	if r.Title == "" && r.Description == "" && r.Reviewer == "" && r.OptReviewer == "" && r.TargetBranch == "" {
+		return fmt.Errorf("nothing to update: pass --title, --desc, -n, -r or -o")
 	}
 	return nil
 }
@@ -64,12 +67,13 @@ func (h *UpdatePRHandler) update(w io.Writer, repoName string, r *UpdatePRReques
 
 	var changed []string
 	title := ""
-	if r.Title != "" || r.Description != "" {
+	if r.Title != "" || r.Description != "" || r.TargetBranch != "" {
 		updated, err := h.client.UpdatePullRequest(api.UpdatePullRequestInput{
-			RepoID:      repoID,
-			PRID:        r.PRID,
-			Title:       r.Title,
-			Description: r.Description,
+			RepoID:       repoID,
+			PRID:         r.PRID,
+			Title:        r.Title,
+			Description:  r.Description,
+			TargetBranch: r.TargetBranch,
 		})
 		if err != nil {
 			return fmt.Errorf("update PR #%d: %w", r.PRID, err)
@@ -80,6 +84,9 @@ func (h *UpdatePRHandler) update(w io.Writer, repoName string, r *UpdatePRReques
 		}
 		if r.Description != "" {
 			changed = append(changed, "description")
+		}
+		if r.TargetBranch != "" {
+			changed = append(changed, "target branch → "+strings.TrimPrefix(r.TargetBranch, "refs/heads/"))
 		}
 	}
 

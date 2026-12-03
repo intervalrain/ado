@@ -75,3 +75,35 @@ func TestUpdatePR_NothingToUpdate(t *testing.T) {
 		t.Error("want an error when no field is passed")
 	}
 }
+
+// `ado pr --update <id> -n develop` ignored -n (tool-gaps): a stacked PR could not be
+// retargeted once its base merged. Updating with a target branch alone must PATCH only
+// targetRefName, so the title and description stay as they are.
+func TestUpdatePR_RetargetsWithoutTouchingTitleOrDescription(t *testing.T) {
+	var patchBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/_apis/git/repositories"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": []map[string]any{{"id": "r1", "name": "svc"}}})
+		case r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/pullrequests/10105"):
+			_ = json.NewDecoder(r.Body).Decode(&patchBody)
+			_ = json.NewEncoder(w).Encode(map[string]any{"pullRequestId": 10105, "title": "feat: x", "targetRefName": "refs/heads/develop"})
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	h := NewUpdatePRHandler(api.NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"}))
+	var out bytes.Buffer
+	if err := h.update(&out, "svc", &UpdatePRRequest{PRID: 10105, TargetBranch: "develop"}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if len(patchBody) != 1 || patchBody["targetRefName"] != "refs/heads/develop" {
+		t.Errorf("PATCH body = %v, want only targetRefName=refs/heads/develop", patchBody)
+	}
+	if !strings.Contains(out.String(), "Updated PR #10105 (target branch → develop)") {
+		t.Errorf("output:\n%s", out.String())
+	}
+}
