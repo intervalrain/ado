@@ -107,3 +107,35 @@ func TestUpdatePR_RetargetsWithoutTouchingTitleOrDescription(t *testing.T) {
 		t.Errorf("output:\n%s", out.String())
 	}
 }
+
+// A draft PR could not be published from ado: `--update` had no way to clear isDraft
+// (tool-gaps). `--update <id> --publish` must PATCH isDraft=false and nothing else, so
+// title, description and target branch stay as they are.
+func TestUpdatePR_PublishesADraftWithoutTouchingOtherFields(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/_apis/git/repositories"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": []map[string]any{{"id": "r1", "name": "edge_subnode"}}})
+		case r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/pullrequests/11028"):
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			_ = json.NewEncoder(w).Encode(map[string]any{"pullRequestId": 11028, "title": "feat(cap): t", "isDraft": false})
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	h := NewUpdatePRHandler(api.NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"}))
+	var out bytes.Buffer
+	if err := h.update(&out, "edge_subnode", &UpdatePRRequest{PRID: 11028, Publish: true}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if len(body) != 1 || body["isDraft"] != false {
+		t.Errorf("PATCH body = %v, want only isDraft=false", body)
+	}
+	if !strings.Contains(out.String(), "published") {
+		t.Errorf("output %q does not say the PR was published", out.String())
+	}
+}

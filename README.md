@@ -34,7 +34,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado pr` | List PRs (default: I'm a required reviewer) | `--required`, `--created`, `--assigned`, `--repo <name>` |
 | `ado pr --show <pr>` | Show one PR: status, branches, votes, work items, review threads | `--show <pr>`, `--json` |
 | `ado pr [title]` | Create a PR from the current branch | `-n/--branch <target>`, `-d/--desc`, `-r/--reviewer` (required), `-o/--optional`, `--draft`, `--auto-complete` (squash merge) |
-| `ado pr --update <pr>` | Edit a PR's title or description, retarget it, add reviewers | `--update <pr>`, `--title`, `-d/--desc`, `-n/--branch` (new target), `-r/--reviewer`, `-o/--optional` |
+| `ado pr --update <pr>` | Edit a PR's title or description, retarget it, add reviewers, publish a draft | `--update <pr>`, `--title`, `-d/--desc`, `-n/--branch` (new target), `-r/--reviewer`, `-o/--optional`, `--publish` |
 | `ado pr --comment <pr>` | Open a comment thread, reply in one, or resolve it | `--comment <pr>`, `-d/--desc <markdown>`, `--thread <id>` (reply), `--resolve` (set the thread to fixed) |
 | `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
 | `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
@@ -297,6 +297,7 @@ ado pr --abandon 7308
 
 # 修改既有 PR：標題、描述、加審查者；-n 改目標分支（例如 stacked PR 的 base 合併後改指向 develop）
 ado pr --update 7308 -n develop
+ado pr --update 7308 --publish
 
 # 從目前分支建立 PR
 ado pr "新增登入功能" -r "John Doe"
@@ -321,7 +322,7 @@ ado pr "WIP: 新功能" --draft
 | `--resolve` | 搭配 `--comment --thread`：把 thread 標為 fixed（有 `-d` 時先回覆） | |
 | `--vote <id> --as <vote>` | 對指定 PR 投票：approve / suggest / wait / reject / reset；有 `-d` 會先留言 | |
 | `--abandon <id>` | 放棄（abandon）指定的 active PR，任何目錄都可執行 | |
-| `--update <id>` | 修改指定 PR：`--title`、`-d`、`-n`（改目標分支）、`-r`/`-o`（加審查者） | |
+| `--update <id>` | 修改指定 PR：`--title`、`-d`、`-n`（改目標分支）、`-r`/`-o`（加審查者）、`--publish`（draft 轉為正式並通知審查者） | |
 | `--draft` | 以 draft 建立 PR | false |
 | `-n, --branch` | 目標分支（搭配 `--update` 為改目標分支） | repo 預設分支 |
 | `-d, --desc` | PR 描述 | |
@@ -811,6 +812,7 @@ ado pr --vote 7308 --as approve
 
 # Edit an existing PR: title, description, reviewers; -n retargets it (e.g. a stacked PR onto develop once its base merged)
 ado pr --update 7308 -n develop
+ado pr --update 7308 --publish
 
 # Create PR from current branch
 ado pr "Add login feature" -r "John Doe"
@@ -834,7 +836,7 @@ ado pr "WIP: new feature" --draft
 | `--thread <id>` | With `--comment`: reply in this existing thread | |
 | `--resolve` | With `--comment --thread`: set the thread to fixed (after the reply in `-d`, if any) | |
 | `--vote <id> --as <vote>` | Vote on the given PR: approve / suggest / wait / reject / reset; with `-d`, comment first | |
-| `--update <id>` | Edit the given PR: `--title`, `-d`, `-n` (retarget), `-r`/`-o` (add reviewers) | |
+| `--update <id>` | Edit the given PR: `--title`, `-d`, `-n` (retarget), `-r`/`-o` (add reviewers), `--publish` (draft to active, notifies reviewers) | |
 | `--draft` | Create the PR as a draft | false |
 | `-n, --branch` | Target branch (with `--update`: the new target) | repo default branch |
 | `-d, --desc` | PR description | |

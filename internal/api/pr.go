@@ -293,6 +293,8 @@ type UpdatePullRequestInput struct {
 	Description string
 	// TargetBranch retargets the PR (short name, e.g. "develop").
 	TargetBranch string
+	// Publish clears isDraft, so a draft PR becomes active and its reviewers are notified.
+	Publish bool
 }
 
 // UpdatePullRequest edits an open pull request in place. Azure DevOps expects a
@@ -308,8 +310,11 @@ func (c *Client) UpdatePullRequest(input UpdatePullRequestInput) (*PullRequest, 
 	if input.TargetBranch != "" {
 		body["targetRefName"] = "refs/heads/" + strings.TrimPrefix(input.TargetBranch, "refs/heads/")
 	}
+	if input.Publish {
+		body["isDraft"] = false
+	}
 	if len(body) == 0 {
-		return nil, fmt.Errorf("nothing to update: pass a title, a description or a target branch")
+		return nil, fmt.Errorf("nothing to update: pass a title, a description, a target branch or publish")
 	}
 
 	u := fmt.Sprintf(

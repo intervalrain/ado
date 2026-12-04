@@ -22,8 +22,9 @@ var (
 	prRequired bool
 	prRepo     string
 
-	prUpdate int
-	prTitle  string
+	prUpdate  int
+	prTitle   string
+	prPublish bool
 
 	prShow int
 	prJSON bool
@@ -83,6 +84,7 @@ Examples:
   ado pr --abandon 7308
   ado pr --update 7308 -d "$(cat pr.md)"
   ado pr --update 7308 --title "fix(api): new title"
+  ado pr --update 7308 --publish                    # draft -> active, reviewers notified
   ado pr --update 7308 -r "Jane Doe" -o "John Roe"   # add reviewers
   ado pr --update 7308 -n develop                   # retarget (e.g. a stacked PR)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -145,8 +147,12 @@ Examples:
 				Reviewer:     prReviewer,
 				OptReviewer:  prOptional,
 				TargetBranch: prBranch,
+				Publish:      prPublish,
 			}
 			return mediator.Send(context.Background(), req, os.Stdout)
+		}
+		if prPublish {
+			return fmt.Errorf("--publish is only supported with --update")
 		}
 
 		if len(args) == 0 {
@@ -194,6 +200,7 @@ func init() {
 	prCmd.Flags().BoolVar(&prDraft, "draft", false, "create the PR as a draft (no reviewer is notified until it is published)")
 	prCmd.Flags().IntVar(&prUpdate, "update", 0, "update the PR with this ID instead of creating one")
 	prCmd.Flags().StringVar(&prTitle, "title", "", "new title, used with --update")
+	prCmd.Flags().BoolVar(&prPublish, "publish", false, "publish a draft PR (notifies its reviewers), used with --update")
 	prCmd.Flags().IntVar(&prShow, "show", 0, "show full details of the PR with this ID")
 	prCmd.Flags().IntVar(&prComment, "comment", 0, "add a comment thread (text from -d) to the PR with this ID")
 	prCmd.Flags().IntVar(&prThread, "thread", 0, "with --comment: reply in this existing thread instead of opening a new one")
