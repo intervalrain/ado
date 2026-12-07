@@ -25,6 +25,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 |---|---|---|
 | `ado query` | Run a saved query and list its work items | `-i/--id <name or id>`, `--json` |
 | `ado show <id> [id...]` | Show work items in full, with parent, description and attachments | `--attachments <dir>` (save attached files), `--json` |
+| `ado tree <id>` | Show a work item and all its descendants with state, assignee, remaining | `--open` (unfinished only, with their ancestors), `--json` (flat list with ancestor path) |
 | `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
 | `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est 6`, `-p/--parent <id>`, `--tags "a;b"` |
 | `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
@@ -159,6 +160,21 @@ ado show 1234 --attachments ./files
 |------|------|
 | `--attachments <dir>` | 把附件存到指定目錄 |
 | `--json` | 以 JSON 輸出 |
+
+#### `ado tree <id>` — 列出工作項目底下所有子孫
+
+沿 child link 一路往下走（Epic → Feature → Story → Task），列出每張的狀態、指派人與剩餘工時，最後統計未完成數。Closed、Removed、Done、Resolved、Rejected 視為已完成。
+
+```bash
+ado tree 43038
+ado tree 43038 --open
+ado tree 43038 --open --json
+```
+
+| 旗標 | 說明 |
+|------|------|
+| `--open` | 只列未完成的項目及通往它們的上層 |
+| `--json` | 以扁平 JSON 清單輸出，每筆帶祖先路徑 |
 
 #### `ado search [term...]` — 搜尋整個專案的工作項目
 

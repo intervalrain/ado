@@ -14,6 +14,7 @@ import (
 	"github.com/rainhu/ado/internal/features/search"
 	"github.com/rainhu/ado/internal/features/show"
 	"github.com/rainhu/ado/internal/features/summary"
+	"github.com/rainhu/ado/internal/features/tree"
 	"github.com/rainhu/ado/internal/features/update"
 	"github.com/rainhu/ado/internal/llm"
 	"github.com/spf13/cobra"
@@ -57,6 +58,7 @@ var rootCmd = &cobra.Command{
 		mediator.Register(remove.RequestName, remove.NewRemoveWorkItemHandler(client))
 		mediator.Register(show.RequestName, show.NewShowWorkItemHandler(client))
 		mediator.Register(search.RequestName, search.NewSearchWorkItemsHandler(client))
+		mediator.Register(tree.RequestName, tree.NewTreeHandler(client))
 		mediator.Register(pr.ListRequestName, pr.NewListMyPRsHandler(client))
 		mediator.Register(pr.CreateRequestName, pr.NewCreatePRHandler(client))
 		mediator.Register(pr.UpdateRequestName, pr.NewUpdatePRHandler(client))

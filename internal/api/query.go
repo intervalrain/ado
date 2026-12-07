@@ -67,6 +67,24 @@ func (wi *WorkItem) ParentID() int {
 	return 0
 }
 
+// ChildRel is the relation type that links a work item to one of its children.
+const ChildRel = "System.LinkTypes.Hierarchy-Forward"
+
+// ChildIDs returns the IDs of the item's children, in relation order.
+func (wi *WorkItem) ChildIDs() []int {
+	var out []int
+	for _, rel := range wi.Relations {
+		if rel.Rel != ChildRel {
+			continue
+		}
+		i := strings.LastIndex(rel.URL, "/")
+		if id, err := strconv.Atoi(rel.URL[i+1:]); err == nil {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 type WorkItemFields struct {
 	Title            string   `json:"System.Title"`
 	State            string   `json:"System.State"`
