@@ -31,11 +31,11 @@ type prCreatedMsg struct {
 }
 
 type prCreateModel struct {
-	client *api.Client
-	cache  *cache.Cache
-	repoID string
+	client   *api.Client
+	cache    *cache.Cache
+	repoID   string
 	repoName string
-	step   prCreateStep
+	step     prCreateStep
 
 	srcBranch string
 

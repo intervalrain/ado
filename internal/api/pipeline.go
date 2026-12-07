@@ -37,13 +37,13 @@ type Build struct {
 
 // buildDTO is the raw JSON shape from the Azure DevOps builds API.
 type buildDTO struct {
-	ID         int        `json:"id"`
-	Status     string     `json:"status"`
-	Result     string     `json:"result"`
-	QueueTime  *time.Time `json:"queueTime"`
-	StartTime  *time.Time `json:"startTime"`
-	FinishTime *time.Time `json:"finishTime"`
-	SourceBranch string   `json:"sourceBranch"`
+	ID           int        `json:"id"`
+	Status       string     `json:"status"`
+	Result       string     `json:"result"`
+	QueueTime    *time.Time `json:"queueTime"`
+	StartTime    *time.Time `json:"startTime"`
+	FinishTime   *time.Time `json:"finishTime"`
+	SourceBranch string     `json:"sourceBranch"`
 	RequestedBy  struct {
 		DisplayName string `json:"displayName"`
 	} `json:"requestedBy"`
@@ -64,8 +64,8 @@ type buildsResult struct {
 
 // StageProgress describes the current stage execution progress within a running build.
 type StageProgress struct {
-	CurrentIndex    int
-	Total           int
+	CurrentIndex     int
+	Total            int
 	CurrentStageName string
 }
 
@@ -271,8 +271,8 @@ func (c *Client) GetBuildTimeline(buildID int) (*StageProgress, error) {
 	for i, s := range stages {
 		if strings.EqualFold(s.State, "inProgress") {
 			return &StageProgress{
-				CurrentIndex:    i + 1,
-				Total:           len(stages),
+				CurrentIndex:     i + 1,
+				Total:            len(stages),
 				CurrentStageName: s.Name,
 			}, nil
 		}

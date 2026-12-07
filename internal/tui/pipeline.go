@@ -42,11 +42,11 @@ type pipelineModel struct {
 	defsErr  error
 
 	// Builds list (for selected definition)
-	selectedDef   api.PipelineDefinition
-	defBuilds     []api.Build
-	buildCur      int
-	buildsLoad    bool
-	buildsErr     error
+	selectedDef api.PipelineDefinition
+	defBuilds   []api.Build
+	buildCur    int
+	buildsLoad  bool
+	buildsErr   error
 
 	msg string
 }
@@ -350,7 +350,7 @@ func (m pipelineModel) viewList() string {
 
 	if m.msg != "" {
 		b.WriteString("\n")
-		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("42")).Render("  "+m.msg))
+		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("42")).Render("  " + m.msg))
 		b.WriteString("\n")
 	}
 
@@ -456,7 +456,7 @@ func (m pipelineModel) viewBuilds() string {
 
 	if m.msg != "" {
 		b.WriteString("\n")
-		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("42")).Render("  "+m.msg))
+		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("42")).Render("  " + m.msg))
 		b.WriteString("\n")
 	}
 

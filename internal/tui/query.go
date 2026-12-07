@@ -66,12 +66,12 @@ type deleteOneMsg struct {
 
 // column index → ADO field path (empty = not editable)
 var columnFields = []string{
-	"System.Tags",                                // 0: Tags
-	"",                                           // 1: ID (read-only)
-	"",                                           // 2: Type (read-only)
-	"System.State",                               // 3: State
-	"System.Title",                               // 4: Title
-	"",                                           // 5: Assigned To (read-only, identity)
+	"System.Tags",  // 0: Tags
+	"",             // 1: ID (read-only)
+	"",             // 2: Type (read-only)
+	"System.State", // 3: State
+	"System.Title", // 4: Title
+	"",             // 5: Assigned To (read-only, identity)
 	"Microsoft.VSTS.Scheduling.OriginalEstimate", // 6: Estimate
 	"Microsoft.VSTS.Scheduling.RemainingWork",    // 7: Remaining
 }
@@ -88,14 +88,14 @@ var stateOptions = map[string][]string{
 type queryMode int
 
 const (
-	modeBrowse queryMode = iota // ↑↓ navigate rows
-	modeSelect                  // ←→ navigate columns in selected row
-	modeEdit                    // editing a cell value
-	modePick                    // picking from a list (e.g. State)
-	modeFilter                  // typing a '/' filter query
-	modeMove                    // picking an iteration for batch move
-	modeConfirmDelete           // confirming a batch delete
-	modeSwitch                  // picking another saved query
+	modeBrowse        queryMode = iota // ↑↓ navigate rows
+	modeSelect                         // ←→ navigate columns in selected row
+	modeEdit                           // editing a cell value
+	modePick                           // picking from a list (e.g. State)
+	modeFilter                         // typing a '/' filter query
+	modeMove                           // picking an iteration for batch move
+	modeConfirmDelete                  // confirming a batch delete
+	modeSwitch                         // picking another saved query
 )
 
 type queryModel struct {
@@ -108,12 +108,12 @@ type queryModel struct {
 	switchIdx int                    // cursor in the modeSwitch picker
 	cache     map[string][]table.Row // loaded rows per query ID
 	gen       int                    // bumped on every (re)load
-	table   table.Model
-	rows    []table.Row
-	pending int
-	err     error
-	msg     string
-	loaded  bool
+	table     table.Model
+	rows      []table.Row
+	pending   int
+	err       error
+	msg       string
+	loaded    bool
 
 	mode       queryMode
 	selCol     int
@@ -1215,7 +1215,6 @@ func (m queryModel) view() string {
 	}
 	return b.String()
 }
-
 
 // renderPageInfo is the "Page x/y · rows a–b of n" line under the table.
 func (m queryModel) renderPageInfo() string {

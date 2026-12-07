@@ -27,11 +27,11 @@ type dirPickerModel struct {
 	height       int // max visible rows
 	offset       int // scroll offset
 	filter       textinput.Model
-	filtering    bool              // true when filter input is focused
-	multiSelect  bool              // true for multi-select mode
-	selected     map[string]bool   // selected paths in multi-select mode
-	onlyGitRepos bool              // if true, only .git-containing dirs are selectable
-	notice       string            // transient inline message (e.g. rejection)
+	filtering    bool            // true when filter input is focused
+	multiSelect  bool            // true for multi-select mode
+	selected     map[string]bool // selected paths in multi-select mode
+	onlyGitRepos bool            // if true, only .git-containing dirs are selectable
+	notice       string          // transient inline message (e.g. rejection)
 }
 
 type dirSelectedMsg struct {
@@ -400,4 +400,3 @@ func (m dirPickerModel) View() string {
 	}
 	return b.String()
 }
-

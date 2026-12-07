@@ -82,3 +82,12 @@ func (c *Client) AddWikiPageComment(wikiID string, pageID int, text string, pare
 	}
 	return result.ID, nil
 }
+
+// DeleteWikiPageComment deletes one comment of a wiki page by its ID.
+func (c *Client) DeleteWikiPageComment(wikiID string, pageID, commentID int) error {
+	if commentID <= 0 {
+		return fmt.Errorf("invalid comment id %d", commentID)
+	}
+	u := fmt.Sprintf("%s/%d?api-version=%s", c.wikiCommentsURL(wikiID, pageID), commentID, wikiCommentsAPIVersion)
+	return c.delete(u, nil)
+}

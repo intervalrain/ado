@@ -14,8 +14,8 @@ import (
 )
 
 type Client struct {
-	cfg    *config.Config
-	http   *http.Client
+	cfg  *config.Config
+	http *http.Client
 }
 
 func NewClient(cfg *config.Config) *Client {

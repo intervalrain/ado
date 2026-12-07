@@ -29,9 +29,9 @@ var (
 	}
 
 	homeBox = lipgloss.NewStyle().
-			BorderStyle(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#89b4fa")).
-			Padding(1, 4)
+		BorderStyle(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color("#89b4fa")).
+		Padding(1, 4)
 	homeSubtitleStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#bac2de")).Italic(true)
 	homeStatusLabel   = lipgloss.NewStyle().Foreground(lipgloss.Color("#7f849c"))
 	homeStatusValue   = lipgloss.NewStyle().Foreground(lipgloss.Color("#94e2d5")).Bold(true)
@@ -397,4 +397,3 @@ func (m Model) viewMenu() string {
 	b.WriteString(help)
 	return b.String()
 }
-

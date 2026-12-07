@@ -102,3 +102,28 @@ func TestAddWikiPageComment_RejectsEmptyText(t *testing.T) {
 		t.Fatal("expected an error for an empty comment")
 	}
 }
+
+// A comment posted by mistake must be removable without the web UI.
+func TestDeleteWikiPageComment_DeletesByID(t *testing.T) {
+	var gotMethod, gotPath, gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath, gotQuery = r.Method, r.URL.Path, r.URL.RawQuery
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	c := NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"})
+	if err := c.DeleteWikiPageComment("w.wiki", 7, 31); err != nil {
+		t.Fatalf("DeleteWikiPageComment: %v", err)
+	}
+	if gotMethod != http.MethodDelete || !strings.HasSuffix(gotPath, "/pages/7/comments/31") || !strings.Contains(gotQuery, "api-version=7.1-preview") {
+		t.Errorf("method=%s path=%s query=%s", gotMethod, gotPath, gotQuery)
+	}
+}
+
+func TestDeleteWikiPageComment_RejectsInvalidID(t *testing.T) {
+	c := NewClient(&config.Config{Org: "http://unused", Project: "p", PAT: "x"})
+	if err := c.DeleteWikiPageComment("w.wiki", 7, 0); err == nil {
+		t.Fatal("expected an error for comment id 0")
+	}
+}

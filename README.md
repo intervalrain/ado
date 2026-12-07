@@ -32,7 +32,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
 | `ado wiki` | Comments on wiki pages (subcommands below); the page ID is the number in the page URL | `--wiki <name>` (default: the project wiki) |
 | `ado wiki comments <page id>` | List a wiki page's comments, replies indented under their parent | `--wiki` |
-| `ado wiki comment <page id>` | Add a markdown comment to a wiki page, or a reply | `-d/--desc <text>`, `-f/--file <md>`, `--reply <comment id>`, `--wiki` |
+| `ado wiki comment <page id>` | Add a markdown comment to a wiki page, a reply, or delete a comment | `-d/--desc <text>`, `-f/--file <md>`, `--reply <comment id>`, `--delete <comment id>`, `--wiki` |
 | `ado update <id>` | Re-home: assignee, area, iteration, parent, PRs, comment | `-a/--assign <name or email>` (`""` unassigns), `--area`, `-i/--iteration`, `-p/--parent <id>` (`0` unlinks), `--link-pr <pr,...>`, `-c/--comment` |
 | `ado move <id> [id...]` | Move work items to an iteration | `--current` (team's current sprint), `-i/--iteration <name or path>` |
 | `ado rm <id> [id...]` | Send work items to the recycle bin (alias `delete`) | `-y/--yes` (skip the prompt) |

@@ -15,6 +15,7 @@ var (
 	wikiText     string
 	wikiTextFile string
 	wikiReplyTo  int
+	wikiDelete   int
 )
 
 var wikiCmd = &cobra.Command{
@@ -27,7 +28,8 @@ project wiki (<project, spaces as dashes>.wiki); use --wiki for another.
 Examples:
   ado wiki comments 24927
   ado wiki comment 24927 -f review.md               # new top-level comment
-  ado wiki comment 24927 --reply 1234 -d "Fixed."   # reply under comment 1234`,
+  ado wiki comment 24927 --reply 1234 -d "Fixed."   # reply under comment 1234
+  ado wiki comment 24927 --delete 1235              # delete comment 1235`,
 }
 
 var wikiCommentsCmd = &cobra.Command{
@@ -45,12 +47,19 @@ var wikiCommentsCmd = &cobra.Command{
 
 var wikiCommentCmd = &cobra.Command{
 	Use:   "comment <page id>",
-	Short: "Add a markdown comment to a wiki page (text from -d or -f)",
+	Short: "Add a markdown comment to a wiki page (text from -d or -f), or delete one with --delete",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := pageID(args[0])
 		if err != nil {
 			return err
+		}
+		if wikiDelete > 0 {
+			if wikiText != "" || wikiTextFile != "" || wikiReplyTo > 0 {
+				return fmt.Errorf("--delete takes no text and no --reply")
+			}
+			return mediator.Send(context.Background(),
+				&wiki.DeleteCommentRequest{Wiki: wikiName, PageID: id, CommentID: wikiDelete}, os.Stdout)
 		}
 		text := wikiText
 		if wikiTextFile != "" {
@@ -81,6 +90,7 @@ func init() {
 	wikiCommentCmd.Flags().StringVarP(&wikiText, "desc", "d", "", "comment text (markdown)")
 	wikiCommentCmd.Flags().StringVarP(&wikiTextFile, "file", "f", "", "read the comment text (markdown) from this file")
 	wikiCommentCmd.Flags().IntVar(&wikiReplyTo, "reply", 0, "reply under this comment ID instead of adding a top-level comment")
+	wikiCommentCmd.Flags().IntVar(&wikiDelete, "delete", 0, "delete this comment ID instead of adding one")
 	wikiCmd.AddCommand(wikiCommentsCmd, wikiCommentCmd)
 	rootCmd.AddCommand(wikiCmd)
 }

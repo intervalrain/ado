@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	ListCommentsRequestName = "ListWikiComments"
-	AddCommentRequestName   = "AddWikiComment"
+	ListCommentsRequestName  = "ListWikiComments"
+	AddCommentRequestName    = "AddWikiComment"
+	DeleteCommentRequestName = "DeleteWikiComment"
 )
 
 type ListCommentsRequest struct {
@@ -34,7 +35,9 @@ func (r *AddCommentRequest) RequestName() string { return AddCommentRequestName 
 
 type ListCommentsHandler struct{ client *api.Client }
 
-func NewListCommentsHandler(c *api.Client) *ListCommentsHandler { return &ListCommentsHandler{client: c} }
+func NewListCommentsHandler(c *api.Client) *ListCommentsHandler {
+	return &ListCommentsHandler{client: c}
+}
 
 func (h *ListCommentsHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
 	r := req.(*ListCommentsRequest)
@@ -88,4 +91,27 @@ func Print(w io.Writer, cs []api.WikiComment) {
 		}
 		fmt.Fprintln(w)
 	}
+}
+
+type DeleteCommentRequest struct {
+	Wiki      string
+	PageID    int
+	CommentID int
+}
+
+func (r *DeleteCommentRequest) RequestName() string { return DeleteCommentRequestName }
+
+type DeleteCommentHandler struct{ client *api.Client }
+
+func NewDeleteCommentHandler(c *api.Client) *DeleteCommentHandler {
+	return &DeleteCommentHandler{client: c}
+}
+
+func (h *DeleteCommentHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
+	r := req.(*DeleteCommentRequest)
+	if err := h.client.DeleteWikiPageComment(wikiOr(h.client, r.Wiki), r.PageID, r.CommentID); err != nil {
+		return fmt.Errorf("delete comment %d on wiki page %d: %w", r.CommentID, r.PageID, err)
+	}
+	fmt.Fprintf(w, "Comment %d deleted from wiki page %d\n", r.CommentID, r.PageID)
+	return nil
 }

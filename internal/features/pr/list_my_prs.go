@@ -3,11 +3,11 @@ package pr
 import (
 	"context"
 	"fmt"
-	"io"
-	"strings"
 	"github.com/rainhu/ado/internal/api"
 	"github.com/rainhu/ado/internal/cqrs"
 	"github.com/rainhu/ado/internal/util"
+	"io"
+	"strings"
 )
 
 const ListRequestName = "ListMyPRs"

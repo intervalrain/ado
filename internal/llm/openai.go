@@ -12,12 +12,12 @@ import (
 const defaultOpenAIURL = "https://api.openai.com/v1/chat/completions"
 
 type openaiClient struct {
-	apiKey       string
-	model        string
-	baseURL      string
-	maxTokens    int
-	useMaxComp   bool // true → send max_completion_tokens (openai newer models)
-	http         *http.Client
+	apiKey     string
+	model      string
+	baseURL    string
+	maxTokens  int
+	useMaxComp bool // true → send max_completion_tokens (openai newer models)
+	http       *http.Client
 }
 
 func newOpenAIClient(cfg Config) *openaiClient {

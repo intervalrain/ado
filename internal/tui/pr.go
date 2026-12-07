@@ -26,7 +26,7 @@ const (
 type prCategory int
 
 const (
-	prCatCreatedByMe      prCategory = iota
+	prCatCreatedByMe prCategory = iota
 	prCatAssignedToMe
 	prCatAssignedRequired
 	prCatBrowseRepos
@@ -83,8 +83,8 @@ type prModel struct {
 	msg              string
 
 	// PR create wizard
-	createMdl   prCreateModel
-	createFrom  prView // which view launched the create wizard
+	createMdl  prCreateModel
+	createFrom prView // which view launched the create wizard
 }
 
 func newPRModel(client *api.Client) prModel {
@@ -756,7 +756,6 @@ func (m prModel) viewPRList() string {
 func trimRef(ref string) string {
 	return strings.TrimPrefix(ref, "refs/heads/")
 }
-
 
 func buildReviewColumns(reviewers []api.PRReviewer) (required, optional string) {
 	var req, opt []string
