@@ -15,6 +15,7 @@ import (
 	"github.com/rainhu/ado/internal/features/show"
 	"github.com/rainhu/ado/internal/features/summary"
 	"github.com/rainhu/ado/internal/features/tree"
+	"github.com/rainhu/ado/internal/features/wiki"
 	"github.com/rainhu/ado/internal/features/update"
 	"github.com/rainhu/ado/internal/llm"
 	"github.com/spf13/cobra"
@@ -67,6 +68,8 @@ var rootCmd = &cobra.Command{
 		mediator.Register(pr.VoteRequestName, pr.NewVotePRHandler(client))
 		mediator.Register(pr.AbandonRequestName, pr.NewAbandonPRHandler(client))
 		mediator.Register(pipeline.ListRequestName, pipeline.NewListPipelinesHandler(client))
+		mediator.Register(wiki.ListCommentsRequestName, wiki.NewListCommentsHandler(client))
+		mediator.Register(wiki.AddCommentRequestName, wiki.NewAddCommentHandler(client))
 
 		// LLM client (non-fatal if API key missing)
 		apiKey := cfg.LLM.ResolvedAPIKey()
