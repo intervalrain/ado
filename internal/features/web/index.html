@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ado web</title>
+<style>
+:root{
+  --bg:#f3f1ec; --panel:#ffffff; --panel-2:#faf9f6; --ink:#15171b; --ink-2:#4d525b; --ink-3:#7f858f;
+  --line:#e2dfd8; --line-2:#cfcbc2; --accent:#d9480f; --wk:rgba(21,23,27,.045);
+  --s-new:#7d8490; --s-active:#2a78d6; --s-resolved:#c2409f; --s-done:#0aac23; --s-over:#dc3c3d;
+  --t-epic:#e06c00; --t-feature:#773b93; --t-story:#0098c7; --t-task:#a4880a; --t-bug:#cc293d; --t-issue:#5a6b7b;
+  --sum:#3b4049; --shadow:0 1px 0 rgba(21,23,27,.04),0 8px 24px -12px rgba(21,23,27,.18);
+  --sans:"Avenir Next","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --mono:"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+}
+:root[data-theme=dark]{
+  --bg:#121315; --panel:#191a1d; --panel-2:#1f2024; --ink:#eceae4; --ink-2:#b3b0a8; --ink-3:#85827b;
+  --line:#2b2c31; --line-2:#3c3d44; --accent:#ff7a3d; --wk:rgba(255,255,255,.035);
+  --s-new:#8b919c; --s-active:#4a94ee; --s-resolved:#c2409f; --s-done:#0aac23; --s-over:#f05a5b;
+  --t-epic:#ff9a3d; --t-feature:#b784d6; --t-story:#3fc1ea; --t-task:#d6b93a; --t-bug:#f0616f; --t-issue:#8fa3b5;
+  --sum:#c9c6bf; --shadow:0 1px 0 rgba(0,0,0,.3),0 8px 24px -12px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.num,.id{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+
+/* ── top bar ── */
+header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line-2);
+  display:flex;align-items:stretch;gap:24px;padding:0 24px;height:54px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.brand i{width:10px;height:10px;background:var(--accent);display:block;transform:rotate(45deg)}
+.brand small{font:500 11px var(--mono);color:var(--ink-3);letter-spacing:.06em}
+nav.tabs{display:flex;gap:2px;align-items:stretch}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;border-top:3px solid transparent;padding:0 14px;cursor:pointer;
+  color:var(--ink-2);font-weight:600;white-space:nowrap}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs .cnt{font:500 11px var(--mono);color:var(--ink-3);margin-left:6px}
+.top .sp{flex:1}
+.top .meta{display:flex;align-items:center;gap:10px;font:12px var(--mono);color:var(--ink-3);white-space:nowrap}
+.btn{background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+.btn:hover{border-color:var(--ink-3)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex}
+.seg .btn{border-radius:0;margin-left:-1px}
+.seg .btn:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.seg .btn:last-child{border-radius:0 6px 6px 0}
+
+main{padding:20px 24px 80px;max-width:1680px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0;font-weight:700}
+.bar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.bar-row .sp{flex:1}
+input.search{background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:5px 10px;width:220px;font-size:12.5px}
+label.chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+
+/* ── KPI ── */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kpi{padding:14px 16px 12px;position:relative;overflow:hidden}
+.kpi .lbl{font-size:11.5px;color:var(--ink-3);letter-spacing:.08em;font-weight:600}
+.kpi .val{font:600 30px/1.15 var(--mono);margin-top:6px;letter-spacing:-.02em}
+.kpi .val small{font-size:14px;color:var(--ink-3);font-weight:500}
+.kpi .sub{font-size:12px;color:var(--ink-2);margin-top:4px;min-height:17px}
+.kpi.warn .val{color:var(--s-over)}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px;display:flex;gap:2px}
+.meter i{display:block;height:100%}
+
+/* ── sprint strip ── */
+.sprint{padding:16px 18px;margin-bottom:16px}
+.sprint .hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sprint .name{font:600 15px var(--mono)}
+.sprint .dates{font:12px var(--mono);color:var(--ink-3)}
+.stack{display:flex;gap:2px;height:22px;margin:12px 0 8px;border-radius:4px;overflow:hidden;background:var(--line)}
+.stack i{display:block;height:100%;min-width:3px;position:relative}
+.timebar{height:3px;background:var(--line);position:relative;margin-bottom:10px;border-radius:2px}
+.timebar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink-3);border-radius:2px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{font:600 12px var(--mono);color:var(--ink)}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block;flex:none}
+.c-new{background:var(--s-new)}.c-active{background:var(--s-active)}.c-resolved{background:var(--s-resolved)}.c-done{background:var(--s-done)}.c-over{background:var(--s-over)}
+
+/* ── item table ── */
+table.items{width:100%;border-collapse:collapse}
+table.items th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);text-align:left;font-weight:700;
+  padding:8px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap;background:var(--panel-2)}
+table.items td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.items tr:last-child td{border-bottom:0}
+table.items tr.grp td{background:var(--panel-2);font-weight:700;font-size:12px;letter-spacing:.06em;color:var(--ink-2);padding:8px 10px;cursor:pointer;user-select:none}
+table.items tr.grp td .cnt{font:500 11px var(--mono);color:var(--ink-3);margin-left:8px}
+table.items tr.grp.over td{color:var(--s-over)}
+table.items tr.row:hover td{background:var(--panel-2)}
+table.items td.r,table.items th.r{text-align:right}
+.ttl{display:block;font-weight:500}
+.ttl a{text-decoration:none}.ttl a:hover{text-decoration:underline}
+.crumb{display:block;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62ch}
+.id a{color:var(--ink-3);text-decoration:none;font-size:12px}.id a:hover{color:var(--accent)}
+.ty{font:700 10px var(--mono);letter-spacing:.06em;padding:2px 5px;border-radius:3px;border:1px solid currentColor;white-space:nowrap;display:inline-block;min-width:38px;text-align:center;flex:none}
+.ty.Epic{color:var(--t-epic)}.ty.Feature{color:var(--t-feature)}.ty.Story{color:var(--t-story)}.ty.Task{color:var(--t-task)}.ty.Bug{color:var(--t-bug)}.ty.Issue{color:var(--t-issue)}
+.late{font:600 11px var(--mono);color:var(--s-over);white-space:nowrap}
+.muted{color:var(--ink-3)}
+.itn{font:12px var(--mono);color:var(--ink-2);white-space:nowrap}
+
+/* state control */
+.st{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:999px;padding:2px 4px 2px 8px;background:var(--panel);white-space:nowrap;flex:none}
+.st:hover{border-color:var(--ink-3)}
+.st .sw{border-radius:50%;width:8px;height:8px}
+.st select{border:0;background:transparent;font-size:12.5px;font-weight:600;padding:1px 0;cursor:pointer;outline:0;width:98px;text-overflow:ellipsis}
+.st.busy{opacity:.5;pointer-events:none}
+input.rem{width:54px;text-align:right;border:1px solid transparent;border-radius:5px;background:transparent;padding:3px 5px;font:12.5px var(--mono)}
+input.rem:hover{border-color:var(--line-2)}
+input.rem:focus{border-color:var(--accent);outline:0;background:var(--panel)}
+input.rem::-webkit-inner-spin-button{display:none}
+
+/* ── gantt ── */
+.gt{overflow:auto;max-height:calc(100vh - 190px);position:relative}
+.gt-inner{position:relative}
+.gt-head{position:sticky;top:0;z-index:6;display:flex;background:var(--panel-2);border-bottom:1px solid var(--line-2)}
+.gt-corner{position:sticky;left:0;z-index:7;background:var(--panel-2);border-right:1px solid var(--line-2);flex:none;
+  display:flex;align-items:flex-end;padding:0 12px 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+.gt-scale{position:relative;flex:none;height:62px}
+.gt-scale div{position:absolute;white-space:nowrap;overflow:hidden;font:11px var(--mono);color:var(--ink-3)}
+.gt-scale .mo{top:0;height:20px;line-height:20px;padding-left:6px;border-left:1px solid var(--line-2);font-weight:700;color:var(--ink-2)}
+.gt-scale .spr{top:21px;height:20px;line-height:19px;padding:0 6px;border:1px solid var(--line-2);border-radius:3px;background:var(--panel);text-overflow:ellipsis}
+.gt-scale .spr.cur{border-color:var(--accent);color:var(--accent);font-weight:700}
+.gt-scale .dy{top:44px;height:18px;line-height:18px;text-align:center}
+.gt-scale .dy.td{color:var(--accent);font-weight:700}
+.gt-row{display:flex;height:30px;border-bottom:1px solid var(--line)}
+.gt-row:hover .gt-left,.gt-row:hover .gt-track{background-color:var(--panel-2)}
+.gt-left{position:sticky;left:0;z-index:4;flex:none;background:var(--panel);border-right:1px solid var(--line-2);
+  display:flex;align-items:center;gap:7px;padding-right:8px;overflow:hidden}
+.gt-left .tw{width:14px;flex:none;text-align:center;color:var(--ink-3);cursor:pointer;font-size:10px;user-select:none}
+.gt-left .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.gt-left .t a{text-decoration:none}.gt-left .t a:hover{text-decoration:underline}
+.gt-left.parent .t{font-weight:650}
+.gt-left.notmine .t{color:var(--ink-3)}
+.gt-track{position:relative;flex:none;background-repeat:repeat}
+.gbar{position:absolute;top:7px;height:16px;border-radius:4px;cursor:default}
+.gbar.sum{top:11px;height:7px;border-radius:2px;background:var(--sum);opacity:.8}
+.gbar.sum::before,.gbar.sum::after{content:"";position:absolute;top:0;width:3px;height:12px;background:var(--sum)}
+.gbar.sum::before{left:0}.gbar.sum::after{right:0}
+.gbar.ext{background:repeating-linear-gradient(135deg,var(--s-over) 0 4px,transparent 4px 8px);border:1px solid var(--s-over);border-left:0;border-radius:0 4px 4px 0;opacity:.75}
+.gbar.clipL{border-top-left-radius:0;border-bottom-left-radius:0}
+.gbar.clipR{border-top-right-radius:0;border-bottom-right-radius:0}
+.glab{position:absolute;top:7px;line-height:16px;font:600 11px var(--mono);white-space:nowrap;padding-left:6px;color:var(--ink-2)}
+.glab.over{color:var(--s-over)}
+.today{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);z-index:3;pointer-events:none}
+.empty{padding:48px;text-align:center;color:var(--ink-3)}
+
+/* ── epics ── */
+details.epic{margin-bottom:14px}
+details.epic>summary{list-style:none;cursor:pointer;padding:14px 18px;display:grid;grid-template-columns:auto auto minmax(0,1fr) 260px auto;gap:14px;align-items:center}
+details.epic>summary::-webkit-details-marker{display:none}
+details.epic>summary .car{color:var(--ink-3);font-size:11px;transition:transform .15s}
+details.epic[open]>summary .car{transform:rotate(90deg)}
+details.epic .et{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.epic .et small{font:12px var(--mono);color:var(--ink-3);font-weight:500;margin-left:8px}
+.eprog{font-size:12px;color:var(--ink-2)}
+.eprog b{font:600 12px var(--mono);color:var(--ink)}
+.ebody{border-top:1px solid var(--line)}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) 130px 150px 190px;gap:12px;align-items:center;padding:6px 18px;border-bottom:1px solid var(--line)}
+.erow:last-child{border-bottom:0}
+.erow:hover{background:var(--panel-2)}
+.erow .l{display:flex;align-items:center;gap:8px;min-width:0}
+.erow .l .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.erow .l .t a{text-decoration:none}.erow .l .t a:hover{text-decoration:underline}
+.erow.path .t{color:var(--ink-3)}
+.erow .who{font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.erow .who.me{color:var(--ink);font-weight:650}
+.allclear{padding:18px;color:var(--ink-3);font-size:13px}
+
+/* ── tooltip / toast / loading ── */
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 11px;font-size:12px;max-width:380px;display:none;box-shadow:var(--shadow)}
+#tip b{display:block;font-size:12.5px;margin-bottom:4px}
+#tip table{border-collapse:collapse}#tip td{padding:1px 10px 1px 0;font-family:var(--mono);font-size:11.5px;vertical-align:top}
+#tip td:first-child{opacity:.65;font-family:var(--sans)}
+#toasts{position:fixed;right:20px;bottom:20px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:13px;max-width:460px;box-shadow:var(--shadow);animation:in .18s ease-out}
+.toast.err{background:var(--s-over);color:#fff}
+@keyframes in{from{transform:translateY(8px);opacity:0}}
+.loading{padding:80px;text-align:center;color:var(--ink-3);font:13px var(--mono);letter-spacing:.08em}
+.loading::after{content:"";display:inline-block;width:8px;height:8px;margin-left:10px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.2}}
+.spin{animation:pulse 1s infinite}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i></i><span id="who">我的工作</span><small>ADO</small></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="progress">任務進度<span class="cnt" id="c-progress"></span></button>
+    <button role="tab" data-tab="gantt">甘特圖</button>
+    <button role="tab" data-tab="epics">Epic 未結<span class="cnt" id="c-epics"></span></button>
+  </nav>
+  <div class="sp"></div>
+  <div class="meta">
+    <span id="stamp"></span>
+    <button class="btn" id="reload" title="重新從 Azure DevOps 讀取">↻ 重新整理</button>
+    <button class="btn" id="theme" title="深色 / 淺色">◐</button>
+  </div>
+</header>
+<main id="main"><div class="loading">LOADING FROM AZURE DEVOPS</div></main>
+<div id="tip"></div>
+<div id="toasts"></div>
+
+<script>
+const TOKEN = "__ADO_TOKEN__";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D = s => s ? Math.round(Date.parse(s + 'T00:00:00Z') / 864e5) : null;      // date → day number
+const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
+const md = d => { const s = iso(d); return +s.slice(5, 7) + '/' + +s.slice(8, 10); };
+const dow = d => ((d + 4) % 7 + 7) % 7;                                           // 0 = Sunday
+const hrs = n => (Math.round(n * 10) / 10).toString();
+const TYPE_RANK = {Epic: 0, Feature: 1, 'User Story': 2, Task: 3, Bug: 3, Issue: 3};
+const TYPE_SHORT = {Epic: 'EPIC', Feature: 'FEAT', 'User Story': 'US', Task: 'TASK', Bug: 'BUG', Issue: 'ISSUE'};
+const CAT_LABEL = {new: '未開始', active: '進行中', resolved: '待驗收', done: '已結'};
+
+const S = {
+  board: null, byId: new Map(), kids: new Map(), iter: new Map(), today: 0, cur: null,
+  tab: localStorage.getItem('ado.tab') || 'progress',
+  q: '', types: new Set(), collapsedGrp: new Set(['done']),
+  gRange: localStorage.getItem('ado.gRange') || '6w', gClosed: false, gCollapsed: new Set(),
+  eMine: false,
+};
+
+/* ── data ── */
+async function call(path, opts = {}) {
+  const r = await fetch(path, {...opts, headers: {'X-Ado-Token': TOKEN, 'Content-Type': 'application/json'}});
+  const body = await r.json().catch(() => ({error: 'HTTP ' + r.status}));
+  if (!r.ok) throw new Error(body.error || 'HTTP ' + r.status);
+  return body;
+}
+function index() {
+  const b = S.board;
+  S.byId = new Map(b.items.map(i => [i.id, i]));
+  S.kids = new Map();
+  for (const i of b.items) if (i.parent && S.byId.has(i.parent)) {
+    if (!S.kids.has(i.parent)) S.kids.set(i.parent, []);
+    S.kids.get(i.parent).push(i);
+  }
+  S.iter = new Map();
+  S.today = D(b.today); S.cur = null;
+  for (const n of b.iterations) if (n.start && n.finish) {
+    const it = {...n, s: D(n.start), e: D(n.finish)};
+    S.iter.set(n.path, it);
+    if (it.s <= S.today && S.today <= it.e && (!S.cur || it.e - it.s < S.cur.e - S.cur.s)) S.cur = it;
+  }
+}
+async function load() {
+  $('#reload').classList.add('spin');
+  try {
+    S.board = await call('/api/board');
+    index();
+    $('#who').textContent = S.board.me || '我的工作';
+    document.title = (S.board.me || 'ado') + ' · 工作面板';
+    $('#stamp').textContent = '更新於 ' + new Date(S.board.generatedAt).toLocaleTimeString('zh-TW', {hour: '2-digit', minute: '2-digit'});
+    render();
+  } catch (e) {
+    if (!S.board) $('#main').innerHTML = `<div class="empty">讀取失敗：${esc(e.message)}</div>`;
+    toast('讀取失敗：' + e.message, true);
+  } finally { $('#reload').classList.remove('spin'); }
+}
+
+/* ── item semantics ── */
+const isClosed = i => /^(closed|removed)$/i.test(i.state);
+function cat(i) {
+  if (isClosed(i)) return 'done';
+  if (/^resolved$/i.test(i.state)) return 'resolved';
+  const st = (S.board.states[i.type] || []).find(s => s.name.toLowerCase() === i.state.toLowerCase());
+  const c = st ? st.category : '';
+  return c === 'Proposed' ? 'new' : c === 'Completed' ? 'done' : c === 'Resolved' ? 'resolved' : 'active';
+}
+// Planned window of one item. src says where the dates came from.
+function span(i) {
+  const it = S.iter.get(i.iteration);
+  if (isClosed(i)) {
+    const e = D(i.closed) ?? D(i.changed) ?? S.today;
+    let s = D(i.start) ?? D(i.activated) ?? (it ? it.s : null) ?? D(i.created) ?? e;
+    if (s > e) s = e;
+    return {s, e, src: '實際（啟動 → 結案）', over: 0};
+  }
+  let s = D(i.start), e = D(i.target), src = [];
+  if (s != null || e != null) src.push('Start/Target Date');
+  if (s == null && it) { s = it.s; src.push('Sprint 起'); }
+  if (e == null && it) { e = it.e; src.push('Sprint 迄'); }
+  if (s == null) { s = D(i.activated) ?? D(i.created) ?? S.today; src.push(i.activated ? '啟動日' : '建立日'); }
+  if (e == null) { e = Math.max(s, S.today); src.push('未排程'); }
+  if (e < s) e = s;
+  return {s, e, src: [...new Set(src)].join(' · '), over: e < S.today ? S.today - e : 0};
+}
+const overdueDays = i => isClosed(i) ? 0 : span(i).over;
+function ancestors(i) { const out = []; let p = S.byId.get(i.parent), n = 0; while (p && n++ < 10) { out.unshift(p); p = S.byId.get(p.parent); } return out; }
+const typeCls = t => t === 'User Story' ? 'Story' : t;
+const tyBadge = i => `<span class="ty ${esc(typeCls(i.type))}">${TYPE_SHORT[i.type] || esc(i.type.slice(0, 5).toUpperCase())}</span>`;
+const link = (i, text) => `<a href="${esc(S.board.webBase + i.id)}" target="_blank" rel="noopener">${text}</a>`;
+function stateCtl(i) {
+  const names = (S.board.states[i.type] || []).filter(s => s.category !== 'Removed').map(s => s.name);
+  if (!names.some(n => n.toLowerCase() === i.state.toLowerCase())) names.unshift(i.state);
+  return `<span class="st"><i class="sw c-${cat(i)}"></i><select data-state="${i.id}" aria-label="#${i.id} 狀態">${
+    names.map(n => `<option${n.toLowerCase() === i.state.toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></span>`;
+}
+const itName = p => (p || '').includes('\\') ? p.split('\\').pop() : '–';
+
+/* ── view: progress ── */
+function viewProgress() {
+  const mine = S.board.items.filter(i => i.mine);
+  const open = mine.filter(i => !isClosed(i));
+  const leaf = i => TYPE_RANK[i.type] === 3;
+  const active = open.filter(i => cat(i) === 'active');
+  const late = open.filter(i => overdueDays(i) > 0);
+  const remain = open.filter(leaf).reduce((a, i) => a + (i.remaining || 0), 0);
+  const noRem = open.filter(i => leaf(i) && !i.remaining).length;
+  const wk = mine.filter(i => isClosed(i) && i.closed && S.today - D(i.closed) < 7);
+  const cur = S.cur, inCur = cur ? mine.filter(i => i.iteration === cur.path) : [];
+  const curDone = inCur.filter(isClosed).length;
+  const pct = inCur.length ? Math.round(curDone / inCur.length * 100) : 0;
+  const cnt = {new: 0, active: 0, resolved: 0, done: 0};
+  inCur.forEach(i => cnt[cat(i)]++);
+
+  let h = `<div class="kpis">
+    <div class="panel kpi"><div class="lbl">未結</div><div class="val">${open.length}</div><div class="sub">${['Task','Bug','User Story','Feature','Epic'].map(t => { const n = open.filter(i => i.type === t).length; return n ? `${TYPE_SHORT[t]} ${n}` : ''; }).filter(Boolean).join(' · ')}</div></div>
+    <div class="panel kpi"><div class="lbl">進行中</div><div class="val">${active.length}</div><div class="sub">待驗收 ${open.filter(i => cat(i) === 'resolved').length} · 未開始 ${open.filter(i => cat(i) === 'new').length}</div></div>
+    <div class="panel kpi"><div class="lbl">本 SPRINT 完成</div><div class="val">${curDone}<small> / ${inCur.length}</small></div><div class="meter"><i class="c-done" style="width:${pct}%"></i></div></div>
+    <div class="panel kpi"><div class="lbl">剩餘工時</div><div class="val">${hrs(remain)}<small> h</small></div><div class="sub">${noRem ? noRem + ' 張未填 Remaining' : '皆已填 Remaining'}</div></div>
+    <div class="panel kpi ${late.length ? 'warn' : ''}"><div class="lbl">${late.length ? '⚠ ' : ''}逾期</div><div class="val">${late.length}</div><div class="sub">${late.length ? '最久 ' + Math.max(...late.map(overdueDays)) + ' 天' : '沒有逾期項目'}</div></div>
+    <div class="panel kpi"><div class="lbl">近 7 天結案</div><div class="val">${wk.length}</div><div class="sub">${hrs(wk.reduce((a, i) => a + (i.estimate || 0), 0))} h 估時</div></div>
+  </div>`;
+
+  if (cur) {
+    const len = cur.e - cur.s + 1, day = Math.min(len, S.today - cur.s + 1);
+    h += `<div class="panel sprint"><div class="hd"><h2>本 Sprint</h2><span class="name">${esc(cur.name)}</span>
+      <span class="dates">${cur.start} → ${cur.finish} · 第 ${day} / ${len} 天 · 剩 ${cur.e - S.today} 天</span></div>
+      <div class="stack" role="img" aria-label="本 sprint 各狀態數量">${['done','resolved','active','new'].map(c => cnt[c] ? `<i class="c-${c}" style="flex:${cnt[c]}" data-tip="${CAT_LABEL[c]}｜${cnt[c]} 張（${Math.round(cnt[c] / inCur.length * 100)}%）"></i>` : '').join('')}</div>
+      <div class="timebar" title="時間進度 ${Math.round(day / len * 100)}%"><i style="width:${day / len * 100}%"></i></div>
+      <div class="legend">${['done','resolved','active','new'].map(c => `<span><i class="sw c-${c}"></i>${CAT_LABEL[c]} <b>${cnt[c]}</b></span>`).join('')}
+        <span class="muted">完成 ${pct}% ／ 時間 ${Math.round(day / len * 100)}%</span></div></div>`;
+  }
+
+  const types = [...new Set(mine.map(i => i.type))].sort((a, b) => (TYPE_RANK[a] ?? 9) - (TYPE_RANK[b] ?? 9) || a.localeCompare(b));
+  h += `<div class="bar-row"><h2>我的工作項目</h2><span class="sp"></span>
+    <span class="seg">${types.map(t => `<button class="btn" data-type="${esc(t)}" aria-pressed="${S.types.has(t)}">${TYPE_SHORT[t] || esc(t)}</button>`).join('')}</span>
+    <input class="search" id="q" placeholder="搜尋標題 / ID / tag" value="${esc(S.q)}"></div>`;
+
+  const q = S.q.trim().toLowerCase();
+  const pass = i => (!S.types.size || S.types.has(i.type)) &&
+    (!q || (i.title + ' ' + i.id + ' ' + (i.tags || '')).toLowerCase().includes(q));
+  const groups = [
+    ['cur', '本 Sprint', i => !isClosed(i) && cur && i.iteration === cur.path],
+    ['over', '⚠ 逾期（sprint 或 target 已過）', i => !isClosed(i) && overdueDays(i) > 0],
+    ['next', '之後', i => !isClosed(i) && S.iter.has(i.iteration) && S.iter.get(i.iteration).s > S.today],
+    ['none', '未排程', i => !isClosed(i)],
+    ['done', `最近 ${S.board.closedDays} 天結案`, i => isClosed(i)],
+  ];
+  const rest = new Set(mine.filter(pass));
+  let rows = '';
+  for (const [key, label, fn] of groups) {
+    const g = [...rest].filter(fn); g.forEach(i => rest.delete(i));
+    if (!g.length) continue;
+    g.sort((a, b) => key === 'done' ? (b.closed || '').localeCompare(a.closed || '') :
+      (overdueDays(b) - overdueDays(a)) || ((TYPE_RANK[b.type] ?? 9) - (TYPE_RANK[a.type] ?? 9)) || a.id - b.id);
+    const shut = S.collapsedGrp.has(key);
+    rows += `<tr class="grp ${key}" data-grp="${key}"><td colspan="8">${shut ? '▸' : '▾'} ${label}<span class="cnt">${g.length}</span></td></tr>`;
+    if (!shut) rows += g.map(itemRow).join('');
+  }
+  h += `<div class="panel" style="overflow:hidden"><table class="items"><thead><tr><th>ID</th><th>類型</th><th>標題</th><th>Sprint</th><th>狀態</th><th class="r">剩餘 h</th><th class="r">估時 h</th><th></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="8" class="empty">沒有符合的項目</td></tr>`}</tbody></table></div>`;
+  return h;
+}
+function itemRow(i) {
+  const anc = ancestors(i).map(a => a.title).join(' › ');
+  const od = overdueDays(i);
+  const canRem = !isClosed(i) && TYPE_RANK[i.type] === 3;
+  return `<tr class="row"><td class="id">${link(i, '#' + i.id)}</td><td>${tyBadge(i)}</td>
+    <td><span class="ttl">${link(i, esc(i.title))}</span>${anc ? `<span class="crumb" title="${esc(anc)}">${esc(anc)}</span>` : ''}</td>
+    <td class="itn">${esc(itName(i.iteration))}</td><td>${stateCtl(i)}</td>
+    <td class="r">${canRem ? `<input class="rem" type="number" min="0" step="0.5" data-rem="${i.id}" value="${i.remaining || ''}" placeholder="–" aria-label="#${i.id} 剩餘工時">` : '<span class="muted num">–</span>'}</td>
+    <td class="r num">${i.estimate ? hrs(i.estimate) : '<span class="muted">–</span>'}</td>
+    <td>${od ? `<span class="late">逾期 ${od}d</span>` : isClosed(i) && i.closed ? `<span class="muted num" style="font-size:12px">${i.closed.slice(5)}</span>` : ''}</td></tr>`;
+}
+
+/* ── view: gantt ── */
+function ganttModel() {
+  const base = S.board.items.filter(i => i.mine && (S.gClosed || !isClosed(i)));
+  const inc = new Set();
+  for (const i of base) { inc.add(i.id); for (const a of ancestors(i)) inc.add(a.id); }
+  const baseIds = new Set(base.map(i => i.id));
+  const kidsOf = id => (S.kids.get(id) || []).filter(k => inc.has(k.id));
+  const spans = new Map();
+  const calc = i => {
+    let sp = baseIds.has(i.id) ? span(i) : null;
+    const ks = kidsOf(i.id);
+    if (ks.length) {
+      let s = Infinity, e = -Infinity, over = 0;
+      for (const k of ks) { const x = calc(k); s = Math.min(s, x.s); e = Math.max(e, x.e); over = Math.max(over, x.over || 0); }
+      if (sp && (i.start || i.target)) { s = Math.min(s, sp.s); e = Math.max(e, sp.e); }
+      sp = {s, e, over, src: '子項目涵蓋範圍', sum: true};
+    }
+    sp = sp || span(i);
+    spans.set(i.id, sp);
+    return sp;
+  };
+  const roots = [...inc].map(id => S.byId.get(id)).filter(i => !inc.has(i.parent));
+  roots.forEach(calc);
+  // a branch is "live" when it holds my open work planned for the current sprint or later
+  const live = new Map();
+  const isLive = i => {
+    if (live.has(i.id)) return live.get(i.id);
+    const it = S.iter.get(i.iteration);
+    let v = baseIds.has(i.id) && !isClosed(i) && ((it && it.e >= S.today) || (i.target && D(i.target) >= S.today));
+    for (const k of kidsOf(i.id)) if (isLive(k)) v = true;
+    live.set(i.id, !!v);
+    return !!v;
+  };
+  const order = (a, b) => isLive(b) - isLive(a) || spans.get(a.id).s - spans.get(b.id).s || a.id - b.id;
+  const rows = [];
+  const walk = (i, depth) => {
+    const ks = kidsOf(i.id).sort(order);
+    rows.push({i, depth, sp: spans.get(i.id), hasKids: ks.length > 0, mine: baseIds.has(i.id)});
+    if (!S.gCollapsed.has(i.id)) ks.forEach(k => walk(k, depth + 1));
+  };
+  roots.sort((a, b) => isLive(b) - isLive(a) || (TYPE_RANK[a.type] ?? 9) - (TYPE_RANK[b.type] ?? 9) || order(a, b)).forEach(r => walk(r, 0));
+  return rows;
+}
+function viewGantt() {
+  const rows = ganttModel();
+  const LEFT = 420, T = S.today;
+  let r0, r1, dw;
+  if (S.gRange === '6w') { r0 = T - 14; r1 = T + 41; dw = 24; }
+  else if (S.gRange === '3m') { r0 = T - 30; r1 = T + 74; dw = 11; }
+  else {
+    r0 = Math.min(T - 7, ...rows.map(r => r.sp.s)) - 3; r1 = Math.max(T + 14, ...rows.map(r => r.sp.e)) + 7;
+    dw = Math.max(3, Math.min(24, Math.floor((innerWidth - LEFT - 80) / (r1 - r0 + 1))));
+  }
+  const n = r1 - r0 + 1, W = n * dw, x = d => (d - r0) * dw;
+
+  let scale = '';
+  for (let d = r0; d <= r1;) {                                   // months
+    const s = iso(d), next = D(s.slice(0, 7) + '-01') + new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7), 0)).getUTCDate();
+    const end = Math.min(next, r1 + 1);
+    scale += `<div class="mo" style="left:${x(d)}px;width:${(end - d) * dw}px">${s.slice(0, 7)}</div>`;
+    d = end;
+  }
+  for (const it of S.iter.values()) {                            // sprints (leaf iterations only)
+    if (it.e < r0 || it.s > r1 || it.e - it.s > 45) continue;
+    const a = Math.max(it.s, r0), b = Math.min(it.e, r1);
+    scale += `<div class="spr ${it === S.cur ? 'cur' : ''}" style="left:${x(a) + 1}px;width:${(b - a + 1) * dw - 2}px" title="${esc(it.name)} ${it.start} → ${it.finish}">${(b - a + 1) * dw >= 48 ? esc(it.name) : ''}</div>`;
+  }
+  for (let d = r0; d <= r1; d++) {                               // days / week starts
+    if (dw >= 18) scale += `<div class="dy ${d === T ? 'td' : ''}" style="left:${x(d)}px;width:${dw}px">${+iso(d).slice(8)}</div>`;
+    else if (dow(d) === 1) scale += `<div class="dy" style="left:${x(d)}px;width:${7 * dw}px;text-align:left;padding-left:3px;border-left:1px solid var(--line-2)">${dw * 7 >= 32 ? md(d) : ''}</div>`;
+  }
+  const wkOff = -(((dow(r0) + 6) % 7) * dw);
+  const trackBg = `background-image:repeating-linear-gradient(90deg,transparent 0,transparent ${5 * dw}px,var(--wk) ${5 * dw}px,var(--wk) ${7 * dw}px);background-position-x:${wkOff}px;background-size:${7 * dw}px 100%`;
+
+  const body = rows.map(({i, depth, sp, hasKids, mine}) => {
+    const c = cat(i);
+    let bars = '';
+    const a = Math.max(sp.s, r0), b = Math.min(sp.e, r1);
+    const tip = `data-bar="${i.id}"`;
+    if (a <= b) {
+      const cls = (sp.sum ? 'sum' : 'c-' + c) + (sp.s < r0 ? ' clipL' : '') + (sp.e > r1 ? ' clipR' : '');
+      bars += `<div class="gbar ${cls}" ${tip} style="left:${x(a) + 1}px;width:${Math.max(3, (b - a + 1) * dw - 2)}px"></div>`;
+    }
+    let labAt = a <= b ? x(b + 1) : null, lab = '', labCls = '';
+    if (!sp.sum && sp.over > 0) {
+      const ea = Math.max(sp.e + 1, r0), eb = Math.min(T, r1);
+      if (ea <= eb) { bars += `<div class="gbar ext" ${tip} style="left:${x(ea)}px;width:${(eb - ea + 1) * dw - 1}px"></div>`; labAt = x(eb + 1); }
+      lab = `⚠ 逾期 ${sp.over}d`; labCls = 'over';
+    } else if (sp.e < r0) { lab = '◀ ' + md(sp.e); labAt = 0; }
+    else if (sp.s > r1) { lab = md(sp.s) + ' ▶'; labAt = W - 64; }
+    else if (!sp.sum && !isClosed(i) && i.remaining) lab = hrs(i.remaining) + 'h';
+    if (lab && labAt != null) bars += `<div class="glab ${labCls}" style="left:${labAt}px">${lab}</div>`;
+    return `<div class="gt-row"><div class="gt-left ${hasKids ? 'parent' : ''} ${mine ? '' : 'notmine'}" style="width:${LEFT}px;padding-left:${8 + depth * 16}px">
+      <span class="tw" ${hasKids ? `data-tw="${i.id}"` : ''}>${hasKids ? (S.gCollapsed.has(i.id) ? '▸' : '▾') : ''}</span>${tyBadge(i)}
+      <span class="t" title="${esc(i.title)}">${link(i, esc(i.title))}</span>${mine ? stateCtl(i) : `<span class="muted" style="font-size:12px;flex:none">${esc(i.state)}</span>`}</div>
+      <div class="gt-track" style="width:${W}px;${trackBg}">${bars}</div></div>`;
+  }).join('');
+
+  const todayLine = T >= r0 && T <= r1 ? `<div class="today" style="left:${LEFT + x(T) + dw / 2 - 1}px"></div>` : '';
+  return `<div class="bar-row"><h2>我的甘特圖</h2>
+    <span class="legend">${['new','active','resolved','done'].map(c => `<span><i class="sw c-${c}"></i>${CAT_LABEL[c]}</span>`).join('')}
+      <span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--s-over) 0 3px,transparent 3px 6px);border:1px solid var(--s-over)"></i>⚠ 逾期</span>
+      <span><i class="sw" style="background:var(--sum);height:5px"></i>上層（子項範圍）</span>
+      <span><i class="sw" style="background:var(--accent);width:2px"></i>今天</span></span>
+    <span class="sp"></span>
+    <label class="chk"><input type="checkbox" id="gClosed" ${S.gClosed ? 'checked' : ''}>含最近結案</label>
+    <button class="btn" id="gFold">${S.gCollapsed.size ? '全部展開' : '收合到 Feature'}</button>
+    <span class="seg">${[['6w','6 週'],['3m','3 個月'],['all','全部']].map(([k, l]) => `<button class="btn" data-range="${k}" aria-pressed="${S.gRange === k}">${l}</button>`).join('')}</span>
+    <button class="btn" id="gToday">回到今天</button></div>
+  <div class="panel gt" id="gt">${rows.length ? `<div class="gt-inner" style="width:${LEFT + W}px">
+    <div class="gt-head"><div class="gt-corner" style="width:${LEFT}px">Epic › Feature › Story › Task</div><div class="gt-scale" style="width:${W}px">${scale}</div></div>
+    ${body}${todayLine}</div>` : `<div class="empty">沒有可顯示的項目</div>`}</div>
+  <p class="muted" style="font-size:12px;margin:10px 2px">日期來源：有填 Start / Target Date 就用它，否則用所屬 Sprint 的起迄；已結案的顯示實際「啟動 → 結案」。滑過長條可看來源。</p>`;
+}
+
+/* ── view: epics ── */
+function epicModel(epic) {
+  const all = [];
+  const walk = (i, depth) => { for (const k of S.kids.get(i.id) || []) { all.push({i: k, depth}); walk(k, depth + 1); } };
+  walk(epic, 0);
+  const keepLeaf = i => !isClosed(i) && (!S.eMine || i.mine);
+  // an item is shown when it is open (and passes the filter) or leads to one that is
+  const show = new Set();
+  const mark = i => { let any = false; for (const k of S.kids.get(i.id) || []) if (mark(k)) any = true; if (keepLeaf(i) || any) { show.add(i.id); return true; } return false; };
+  for (const k of S.kids.get(epic.id) || []) mark(k);
+  const total = all.length, closed = all.filter(x => isClosed(x.i)).length;
+  const open = all.filter(x => !isClosed(x.i));
+  return {rows: all.filter(x => show.has(x.i.id)), total, closed, open: open.length, mineOpen: open.filter(x => x.i.mine).length,
+    cnt: open.reduce((m, x) => (m[cat(x.i)]++, m), {new: 0, active: 0, resolved: 0, done: 0})};
+}
+function viewEpics() {
+  const epics = S.board.epics.map(id => S.byId.get(id)).filter(Boolean);
+  const models = new Map(epics.map(e => [e.id, epicModel(e)]));
+  epics.sort((a, b) => b.mine - a.mine || models.get(b.id).open - models.get(a.id).open);
+  let h = `<div class="bar-row"><span class="muted" style="font-size:12.5px">未結 = 狀態不是 Closed（Resolved 也算未結）。只列出未結的 Epic。</span><span class="sp"></span>
+    <label class="chk"><input type="checkbox" id="eMine" ${S.eMine ? 'checked' : ''}>只看指派給我的</label></div>`;
+  if (!epics.length) return h + `<div class="panel empty">沒有未結的 Epic</div>`;
+  let section = null;
+  for (const e of epics) {
+    const m = models.get(e.id), pct = m.total ? Math.round(m.closed / m.total * 100) : 0;
+    const saved = localStorage.getItem('ado.epic.' + e.id), isOpen = saved ? saved === '1' : e.mine;
+    if (section !== e.mine) {
+      section = e.mine;
+      h += `<div class="bar-row" style="margin-top:${e.mine ? 0 : 26}px"><h2>${e.mine ? '指派給我的 Epic' : '別人的 Epic · 底下有我的未結工作'}</h2></div>`;
+    }
+    h += `<details class="panel epic" data-epic="${e.id}" ${isOpen ? 'open' : ''}><summary>
+      <span class="car">▶</span>${tyBadge(e)}
+      <span class="et" title="${esc(e.title)}">${link(e, esc(e.title))}<small>#${e.id}${e.mine ? '' : ' · ' + esc(e.assignee || '未指派')}</small></span>
+      <span><div class="eprog">未結 <b>${m.open}</b> / ${m.total}　我的 <b>${m.mineOpen}</b>　已結 <b>${pct}%</b></div>
+        <div class="meter" data-tip="已結 ${m.closed}｜待驗收 ${m.cnt.resolved}｜進行中 ${m.cnt.active}｜未開始 ${m.cnt.new}">${
+          [['done', m.closed], ['resolved', m.cnt.resolved], ['active', m.cnt.active], ['new', m.cnt.new]].map(([c, n]) => n ? `<i class="c-${c}" style="flex:${n}"></i>` : '').join('')}</div></span>
+      ${stateCtl(e)}</summary>
+      <div class="ebody">${m.rows.length ? m.rows.map(({i, depth}) => {
+        const path = isClosed(i) || (S.eMine && !i.mine);
+        return `<div class="erow ${path ? 'path' : ''}"><div class="l" style="padding-left:${depth * 20}px">${tyBadge(i)}<span class="id">${link(i, '#' + i.id)}</span><span class="t" title="${esc(i.title)}">${link(i, esc(i.title))}</span></div>
+          <span class="who ${i.mine ? 'me' : ''}">${esc(i.assignee || '未指派')}</span><span class="itn">${esc(itName(i.iteration))}${overdueDays(i) ? ` <span class="late">⚠${overdueDays(i)}d</span>` : ''}</span>
+          <span>${stateCtl(i)}</span></div>`;
+      }).join('') : `<div class="allclear">✓ ${S.eMine ? '沒有指派給我的未結子單' : '所有子單都已 Closed'}${m.total ? '' : '（這個 Epic 底下沒有子單）'}</div>`}</div></details>`;
+  }
+  return h;
+}
+
+/* ── render & events ── */
+function render(resetScroll) {
+  if (!S.board) return;
+  const gt = $('#gt'), keep = gt && !resetScroll ? [gt.scrollLeft, gt.scrollTop] : null;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  $('#c-progress').textContent = S.board.items.filter(i => i.mine && !isClosed(i)).length;
+  $('#c-epics').textContent = S.board.epics.length;
+  const focus = document.activeElement && document.activeElement.id === 'q' ? document.activeElement.selectionStart : null;
+  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : viewProgress();
+  if (focus != null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
+  const g2 = $('#gt');
+  if (g2) { if (keep) { g2.scrollLeft = keep[0]; g2.scrollTop = keep[1]; } else scrollToday(); }
+}
+function scrollToday() { const g = $('#gt'), t = $('.today'); if (g && t) g.scrollLeft = Math.max(0, t.offsetLeft - 420 - (g.clientWidth - 420) * 0.25); }
+function toast(msg, err) {
+  const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = msg;
+  $('#toasts').append(el); setTimeout(() => el.remove(), err ? 9000 : 2600);
+}
+async function save(id, change, ctl) {
+  const item = S.byId.get(id);
+  ctl && ctl.closest('.st')?.classList.add('busy');
+  try {
+    const fresh = await call('/api/items/' + id, {method: 'POST', body: JSON.stringify(change)});
+    fresh.mine = item.mine || fresh.assignee === S.board.me;
+    S.board.items[S.board.items.indexOf(item)] = fresh;
+    index();
+    toast(`#${id} ${change.state ? '→ ' + fresh.state : '剩餘 ' + hrs(fresh.remaining || 0) + 'h'}`);
+  } catch (e) { toast(`#${id} 更新失敗：${e.message}`, true); }
+  render();
+}
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.state) save(+t.dataset.state, {state: t.value}, t);
+  else if (t.dataset.rem) { if (t.value !== '') save(+t.dataset.rem, {remaining: +t.value}, t); }
+  else if (t.id === 'gClosed') { S.gClosed = t.checked; render(); }
+  else if (t.id === 'eMine') { S.eMine = t.checked; render(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.rem) e.target.blur(); });
+document.addEventListener('click', e => {
+  if (e.target.closest('.st')) { if (e.target.closest('summary')) e.preventDefault(); return; }   // a state pill never toggles its epic
+  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-range],[data-tw],#gFold,#gToday,#reload,#theme');
+  if (!t) return;
+  if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); }
+  else if (t.dataset.type) { S.types.has(t.dataset.type) ? S.types.delete(t.dataset.type) : S.types.add(t.dataset.type); render(); }
+  else if (t.dataset.grp) { const k = t.dataset.grp; S.collapsedGrp.has(k) ? S.collapsedGrp.delete(k) : S.collapsedGrp.add(k); render(); }
+  else if (t.dataset.range) { S.gRange = t.dataset.range; localStorage.setItem('ado.gRange', S.gRange); render(true); }
+  else if (t.dataset.tw) { const id = +t.dataset.tw; S.gCollapsed.has(id) ? S.gCollapsed.delete(id) : S.gCollapsed.add(id); render(); }
+  else if (t.id === 'gFold') {
+    if (S.gCollapsed.size) S.gCollapsed.clear();
+    else for (const i of S.board.items) if (i.type === 'Feature' || (i.type === 'User Story' && !S.byId.has(i.parent))) S.gCollapsed.add(i.id);
+    render();
+  }
+  else if (t.id === 'gToday') scrollToday();
+  else if (t.id === 'reload') load();
+  else if (t.id === 'theme') setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+});
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.epic) localStorage.setItem('ado.epic.' + d.dataset.epic, d.open ? '1' : '0'); }, true);
+
+/* tooltip */
+const tip = $('#tip');
+document.addEventListener('mousemove', e => {
+  const b = e.target.closest?.('[data-bar],[data-tip]');
+  if (!b) { tip.style.display = 'none'; return; }
+  if (b.dataset.tip) { const [h, ...rest] = b.dataset.tip.split('｜'); tip.innerHTML = `<b>${esc(h)}</b>${esc(rest.join(' · '))}`; }
+  else {
+    const i = S.byId.get(+b.dataset.bar), sp = i.mine && !(S.kids.get(i.id) || []).length ? span(i) : null;
+    const row = (k, v) => v ? `<tr><td>${k}</td><td>${v}</td></tr>` : '';
+    tip.innerHTML = `<b>#${i.id} ${esc(i.title)}</b><table>${row('狀態', esc(i.state) + (sp && sp.over ? `　⚠ 逾期 ${sp.over} 天` : ''))}${row('Sprint', esc(itName(i.iteration)))}
+      ${sp ? row('期間', iso(sp.s) + ' → ' + iso(sp.e)) + row('日期來源', esc(sp.src)) : row('期間', '子項目涵蓋範圍')}
+      ${row('工時', (i.estimate || i.remaining) ? `估 ${hrs(i.estimate || 0)}h · 剩 ${hrs(i.remaining || 0)}h` : '')}${row('指派', esc(i.assignee))}</table>`;
+  }
+  tip.style.display = 'block';
+  const w = tip.offsetWidth, hh = tip.offsetHeight;
+  tip.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + 'px';
+  tip.style.top = (e.clientY + 18 + hh > innerHeight ? e.clientY - hh - 10 : e.clientY + 18) + 'px';
+});
+
+function setTheme(t, persist) { document.documentElement.dataset.theme = t; if (persist) localStorage.setItem('ado.theme', t); }
+setTheme(localStorage.getItem('ado.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+load();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado web` serves a local dashboard on 127.0.0.1 (`--port`, `--days`, `--no-open`): my progress, a gantt chart, the not-Closed descendants of each of my epics, and inline edits of state and remaining work.
 - `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - `ado pr --vote <id> --as approve|suggest|wait|reject|reset` casts your vote on a PR (keeps your required/optional status); `-d` posts a comment thread first. Works from any directory.
 - `ado search [term...]` finds work items across the whole project by title or tag, with `-t/--type`, `-s/--state`, `--tag`, `--mine`, `--since`, `--top` and `--json`; output matches `ado query`.

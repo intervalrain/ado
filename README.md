@@ -27,6 +27,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado show <id> [id...]` | Show work items in full, with parent, description and attachments | `--attachments <dir>` (save attached files), `--json` |
 | `ado tree <id>` | Show a work item and all its descendants with state, assignee, remaining | `--open` (unfinished only, with their ancestors), `--json` (flat list with ancestor path) |
 | `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
+| `ado web` | Open a local dashboard of my work items: progress, gantt, open descendants per epic, inline state / remaining edits | `--port 7420`, `--days 60` (also show items closed within N days), `--no-open` |
 | `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est 6`, `-p/--parent <id>`, `--tags "a;b"` |
 | `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
 | `ado update <id>` | Re-home: assignee, area, iteration, parent, PRs, comment | `-a/--assign <name or email>` (`""` unassigns), `--area`, `-i/--iteration`, `-p/--parent <id>` (`0` unlinks), `--link-pr <pr,...>`, `-c/--comment` |
@@ -175,6 +176,22 @@ ado tree 43038 --open --json
 |------|------|
 | `--open` | 只列未完成的項目及通往它們的上層 |
 | `--json` | 以扁平 JSON 清單輸出，每筆帶祖先路徑 |
+
+#### `ado web` — 我的工作面板（本機網頁）
+
+在 `127.0.0.1` 起一個只給自己用的面板並開啟瀏覽器，`Ctrl-C` 結束：
+
+```bash
+ado web
+ado web --port 7500 --days 30 --no-open
+```
+
+- **任務進度**：未結 / 進行中 / 逾期 / 剩餘工時、本 sprint 完成度，項目依「逾期、本 sprint、之後、未排程、最近結案」分組。
+- **甘特圖**：Epic › Feature › Story › Task；有填 Start / Target Date 用它，否則用 sprint 起迄，已結案顯示實際「啟動 → 結案」。
+- **Epic 未結**：指派給我、或我有未結工作掛在底下的未結 Epic，列出所有狀態不是 Closed 的子孫。
+- 狀態下拉選單與「剩餘 h」欄位直接寫回 Azure DevOps。
+
+PAT 只留在這個 process 裡；API 只接受 loopback 的 Host 加上頁面內嵌的一次性 token。
 
 #### `ado search [term...]` — 搜尋整個專案的工作項目
 
