@@ -50,12 +50,17 @@ Examples:
 			return err
 		}
 
+		estimate := newEstimate
+		if !cmd.Flags().Changed("est") {
+			estimate = defaultEstimate(wiType)
+		}
+
 		req := &create.CreateWorkItemRequest{
 			Title:       title,
 			Type:        wiType,
 			Description: newDesc,
 			ReproSteps:  newRepro,
-			Estimate:    newEstimate,
+			Estimate:    estimate,
 			Tags:        newTags,
 			ParentID:    newParent,
 		}
@@ -71,11 +76,20 @@ func resolveWorkItemType(t string) (string, error) {
 	return "", fmt.Errorf("invalid type %q, valid types: task, bug, epic, feature, issue, user story", t)
 }
 
+// defaultEstimate is the estimate a new item gets when --est is not given:
+// 6 h for a Task, none for any other type (a story's size is its points).
+func defaultEstimate(wiType string) float64 {
+	if wiType == "Task" {
+		return 6
+	}
+	return 0
+}
+
 func init() {
 	newCmd.Flags().StringVarP(&newType, "type", "t", "task", "work item type: task, bug, epic, feature, issue, user story")
 	newCmd.Flags().StringVarP(&newDesc, "desc", "d", "", "description")
 	newCmd.Flags().StringVar(&newRepro, "repro", "", "repro steps (HTML or plain text); the field a Bug's form shows")
-	newCmd.Flags().Float64VarP(&newEstimate, "est", "e", 6, "original estimate (hours), also sets remaining work")
+	newCmd.Flags().Float64VarP(&newEstimate, "est", "e", 0, "original estimate (hours), also sets remaining work (default 6 for a task, none otherwise)")
 	newCmd.Flags().StringVar(&newTags, "tags", "", "tags (semicolon-separated)")
 	newCmd.Flags().IntVarP(&newParent, "parent", "p", 0, "parent work item ID to link under")
 	rootCmd.AddCommand(newCmd)

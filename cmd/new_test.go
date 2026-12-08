@@ -32,3 +32,14 @@ func TestResolveWorkItemType_ErrorListsFeature(t *testing.T) {
 		t.Errorf("error should list feature as a valid type: %v", err)
 	}
 }
+
+func TestDefaultEstimate_OnlyATaskGetsSixHours(t *testing.T) {
+	cases := map[string]float64{
+		"Task": 6, "User Story": 0, "Feature": 0, "Epic": 0, "Bug": 0, "Issue": 0,
+	}
+	for wiType, want := range cases {
+		if got := defaultEstimate(wiType); got != want {
+			t.Errorf("defaultEstimate(%q) = %v, want %v", wiType, got, want)
+		}
+	}
+}

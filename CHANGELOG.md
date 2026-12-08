@@ -20,6 +20,7 @@
 
 ### Fixed
 - `ado pr` can open and list PRs in a project wiki: repositories are listed with `includeHidden=true`, since wikis are hidden repos.
+- `ado new` no longer gives a user story, feature, epic, bug or issue 6 h of estimate and remaining work: without `--est`, only a task gets the default 6 h.
 
 ### Migration
 - None required. `query_id` remains the default query; if it isn't in `queries:` it appears as "Default" and is persisted into the list the next time Settings saves.

@@ -28,7 +28,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado tree <id>` | Show a work item and all its descendants with state, assignee, remaining | `--open` (unfinished only, with their ancestors), `--json` (flat list with ancestor path) |
 | `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
 | `ado web` | Open a local dashboard of my work items: progress, gantt, open descendants per epic, inline state / remaining edits | `--port 7420`, `--days 60` (also show items closed within N days), `--no-open` |
-| `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est 6`, `-p/--parent <id>`, `--tags "a;b"` |
+| `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est` (default 6 for a task, none otherwise), `-p/--parent <id>`, `--tags "a;b"` |
 | `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
 | `ado wiki` | Comments on wiki pages (subcommands below); the page ID is the number in the page URL | `--wiki <name>` (default: the project wiki) |
 | `ado wiki comments <page id>` | List a wiki page's comments, replies indented under their parent | `--wiki` |
@@ -234,7 +234,7 @@ ado new "實作新功能" --est 8 --parent 12345
 |------|------|--------|
 | `-t, --type` | 工作項目類型（task, bug, epic, feature, issue, user story / story） | task |
 | `-d, --desc` | 描述 | |
-| `-e, --est` | 預估工時（小時），同時設定 remaining | 6 |
+| `-e, --est` | 預估工時（小時），同時設定 remaining | task 為 6，其他類型不設 |
 | `--tags` | 標籤，以分號分隔 | |
 | `-p, --parent` | 父工作項目 ID（建立 parent link） | |
 
