@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado update <id> --predecessor <id,...>` links the items that must finish first (Dependency-Reverse); an existing link is not added again.
 - `ado web` serves a local dashboard on 127.0.0.1 (`--port`, `--days`, `--no-open`): my progress, a gantt chart, the not-Closed descendants of each of my epics, and inline edits of state and remaining work.
 - `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.
 - `ado pr --vote <id> --as approve|suggest|wait|reject|reset` casts your vote on a PR (keeps your required/optional status); `-d` posts a comment thread first. Works from any directory.
@@ -19,8 +20,8 @@
 - Query TUI columns now have sensible widths: Tags / Assigned To are capped at 20, Type at 12, State at 10, and Title takes the remaining terminal width. Longer cells are truncated with `…` (full value still shown when editing and still matched by `/` filter).
 
 ### Fixed
-- `ado pr` can open and list PRs in a project wiki: repositories are listed with `includeHidden=true`, since wikis are hidden repos.
 - `ado new` no longer gives a user story, feature, epic, bug or issue 6 h of estimate and remaining work: without `--est`, only a task gets the default 6 h.
+- `ado pr` can open and list PRs in a project wiki: repositories are listed with `includeHidden=true`, since wikis are hidden repos.
 
 ### Migration
 - None required. `query_id` remains the default query; if it isn't in `queries:` it appears as "Default" and is persisted into the list the next time Settings saves.

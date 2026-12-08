@@ -54,6 +54,9 @@ func (wi *WorkItem) Attachments() []Attachment {
 // ParentRel is the relation type that links a work item to its parent.
 const ParentRel = "System.LinkTypes.Hierarchy-Reverse"
 
+// PredecessorRel links an item to one that must finish before it.
+const PredecessorRel = "System.LinkTypes.Dependency-Reverse"
+
 // ParentID returns the ID of the item's parent, or 0 when it has none.
 func (wi *WorkItem) ParentID() int {
 	for _, rel := range wi.Relations {

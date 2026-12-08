@@ -249,3 +249,40 @@ func TestBuildPatch_OnlyCustomFieldIsEnough(t *testing.T) {
 		t.Fatalf("a lone --field must be a valid update: %v", err)
 	}
 }
+
+func TestBuildPatch_PredecessorAddsDependencyReverseLink(t *testing.T) {
+	r := &UpdateWorkItemRequest{ID: 1, Predecessors: []int{42}}
+	ops, changed, err := buildPatch(r, &api.WorkItem{}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 1 || ops[0].Op != "add" || ops[0].Path != "/relations/-" {
+		t.Fatalf("want one add /relations/- op, got %+v", ops)
+	}
+	v := ops[0].Value.(map[string]string)
+	if v["rel"] != "System.LinkTypes.Dependency-Reverse" || v["url"] != base+"42" {
+		t.Errorf("relation = %v", v)
+	}
+	if strings.Join(changed, ",") != "Predecessor" {
+		t.Errorf("changed = %v", changed)
+	}
+}
+
+func TestBuildPatch_ExistingPredecessorIsNoOp(t *testing.T) {
+	cur := &api.WorkItem{Relations: []api.Relation{
+		{Rel: "System.LinkTypes.Dependency-Reverse", URL: "https://dev.azure.com/org/guid/_apis/wit/workItems/42"},
+	}}
+	ops, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, Predecessors: []int{42}}, cur, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 0 {
+		t.Fatalf("want no op for an existing predecessor, got %+v", ops)
+	}
+}
+
+func TestBuildPatch_PredecessorNeedsCurrentRelations(t *testing.T) {
+	if _, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, Predecessors: []int{42}}, nil, base); err == nil {
+		t.Fatal("expected an error without the current relations")
+	}
+}
