@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
+
+	"github.com/rainhu/ado/internal/api"
 
 	"github.com/rainhu/ado/internal/features/wiki"
 	"github.com/spf13/cobra"
@@ -22,11 +25,13 @@ var wikiCmd = &cobra.Command{
 	Use:   "wiki",
 	Short: "Read and add comments on wiki pages",
 	Long: `Comments on Azure DevOps wiki pages. A page is named by its ID, the number in
-its URL (.../_wiki/wikis/<wiki>/<page id>/<title>). The wiki defaults to the
+its URL (.../_wiki/wikis/<wiki>/<page id>/<title>), or by its path: the page
+path ("/Weekly Meeting/...") or its file in the wiki's git checkout. The wiki defaults to the
 project wiki (<project, spaces as dashes>.wiki); use --wiki for another.
 
 Examples:
   ado wiki comments 24927
+  ado wiki comments "Weekly-Meeting/IoT-Bus/Rain-Hu/2026%2D12%2D09-Weekly-Meeting.md"
   ado wiki comment 24927 -f review.md               # new top-level comment
   ado wiki comment 24927 --reply 1234 -d "Fixed."   # reply under comment 1234
   ado wiki comment 24927 --delete 1235              # delete comment 1235`,
@@ -77,12 +82,25 @@ var wikiCommentCmd = &cobra.Command{
 	},
 }
 
+// pageID takes a page ID, or a page path: either the page path itself
+// ("/Weekly Meeting/...") or a file of the wiki's git checkout ("...%2D....md").
 func pageID(s string) (int, error) {
-	id, err := strconv.Atoi(s)
-	if err != nil || id <= 0 {
-		return 0, fmt.Errorf("invalid wiki page id %q", s)
+	if id, err := strconv.Atoi(s); err == nil {
+		if id <= 0 {
+			return 0, fmt.Errorf("invalid wiki page id %q", s)
+		}
+		return id, nil
 	}
-	return id, nil
+	path := s
+	if strings.HasSuffix(s, ".md") || strings.Contains(s, "%2D") || !strings.Contains(s, " ") {
+		path = api.WikiPagePathFromFile(s)
+	}
+	client := api.NewClient(cfg)
+	w := wikiName
+	if w == "" {
+		w = client.DefaultWikiID()
+	}
+	return client.WikiPageIDByPath(w, path)
 }
 
 func init() {

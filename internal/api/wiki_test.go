@@ -127,3 +127,34 @@ func TestDeleteWikiPageComment_RejectsInvalidID(t *testing.T) {
 		t.Fatal("expected an error for comment id 0")
 	}
 }
+
+// A page is known by its wiki path far more often than by its ID; without a
+// lookup the comments of a page found in the git checkout cannot be read
+// (tool-gaps: wiki page by path).
+func TestWikiPageIDByPath_GetsThePageByItsPath(t *testing.T) {
+	var gotPath, gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotQuery = r.URL.Path, r.URL.Query().Get("path")
+		_, _ = w.Write([]byte(`{"id":30123,"path":"/A B/C: d"}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient(&config.Config{Org: srv.URL, Project: "p", PAT: "x"})
+	id, err := c.WikiPageIDByPath("w.wiki", "/A B/C: d")
+	if err != nil {
+		t.Fatalf("WikiPageIDByPath: %v", err)
+	}
+	if id != 30123 || !strings.HasSuffix(gotPath, "/p/_apis/wiki/wikis/w.wiki/pages") || gotQuery != "/A B/C: d" {
+		t.Errorf("id=%d path=%s query path=%q", id, gotPath, gotQuery)
+	}
+}
+
+// A git file name in the wiki checkout maps to its page path: "-" is a space,
+// %2D a dash, %3A a colon; ".md" is dropped.
+func TestWikiPagePathFromFile(t *testing.T) {
+	got := WikiPagePathFromFile("Weekly-Meeting/Rain-Hu/2026%2D12%2D09-Weekly-Meeting/WEDA-Device%2DReported%3A-Guide.md")
+	want := "/Weekly Meeting/Rain Hu/2026-12-09 Weekly Meeting/WEDA Device-Reported: Guide"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

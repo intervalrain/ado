@@ -91,3 +91,36 @@ func (c *Client) DeleteWikiPageComment(wikiID string, pageID, commentID int) err
 	u := fmt.Sprintf("%s/%d?api-version=%s", c.wikiCommentsURL(wikiID, pageID), commentID, wikiCommentsAPIVersion)
 	return c.delete(u, nil)
 }
+
+// WikiPageIDByPath returns the ID of the wiki page at path (e.g.
+// "/Weekly Meeting/IoT Bus/Rain Hu/2026-12-09 Weekly Meeting").
+func (c *Client) WikiPageIDByPath(wikiID, path string) (int, error) {
+	u := fmt.Sprintf("%s/%s/_apis/wiki/wikis/%s/pages?path=%s&api-version=7.1",
+		c.BaseURL(), c.Project(), url.PathEscape(wikiID), url.QueryEscape(path))
+	var result struct {
+		ID int `json:"id"`
+	}
+	if err := c.get(u, &result); err != nil {
+		return 0, fmt.Errorf("look up wiki page %q: %w", path, err)
+	}
+	if result.ID <= 0 {
+		return 0, fmt.Errorf("wiki page %q has no id", path)
+	}
+	return result.ID, nil
+}
+
+// WikiPagePathFromFile turns a file path of the wiki's git checkout into the
+// page path: each segment's "-" becomes a space, then %XX escapes are decoded
+// (%2D a dash, %3A a colon), and a trailing ".md" is dropped.
+func WikiPagePathFromFile(file string) string {
+	file = strings.TrimSuffix(strings.Trim(file, "/"), ".md")
+	segs := strings.Split(file, "/")
+	for i, s := range segs {
+		s = strings.ReplaceAll(s, "-", " ")
+		if u, err := url.PathUnescape(s); err == nil {
+			s = u
+		}
+		segs[i] = s
+	}
+	return "/" + strings.Join(segs, "/")
+}
