@@ -37,6 +37,7 @@ type UpdateWorkItemRequest struct {
 	Predecessors []int             // items that must finish first (Dependency-Reverse links)
 	LinkPRs      []int             // pull requests to bind to the item (resolved by the handler)
 	PRArtifacts  []string          // artifact URLs of LinkPRs; filled by the handler
+	LinkURLs     []string          // web links (e.g. the SA / SD wiki page) to add as Hyperlink relations
 	JSON         bool
 }
 
@@ -67,7 +68,7 @@ func (h *UpdateWorkItemHandler) Handle(ctx context.Context, req cqrs.Request, w 
 	// The current item is only needed to re-parent, link PRs or change the type,
 	// so the extra read happens only then.
 	var current *api.WorkItem
-	if r.Parent != nil || len(r.PRArtifacts) > 0 || len(r.Predecessors) > 0 || r.Type != nil {
+	if r.Parent != nil || len(r.PRArtifacts) > 0 || len(r.Predecessors) > 0 || len(r.LinkURLs) > 0 || r.Type != nil {
 		wi, err := h.client.GetWorkItem(r.ID)
 		if err != nil {
 			return fmt.Errorf("read work item #%d relations: %w", r.ID, err)
@@ -233,6 +234,26 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 		}
 	}
 
+	if len(r.LinkURLs) > 0 {
+		if current == nil {
+			return nil, nil, fmt.Errorf("linking a URL to #%d needs its current relations", r.ID)
+		}
+		linked := false
+		for _, u := range r.LinkURLs {
+			if hasHyperlink(current, u) {
+				continue
+			}
+			ops = append(ops, api.PatchOp{Op: "add", Path: "/relations/-", Value: map[string]any{
+				"rel": "Hyperlink",
+				"url": u,
+			}})
+			linked = true
+		}
+		if linked {
+			changed = append(changed, "Link")
+		}
+	}
+
 	if len(r.Predecessors) > 0 {
 		if current == nil {
 			return nil, nil, fmt.Errorf("linking a predecessor to #%d needs its current relations", r.ID)
@@ -253,8 +274,8 @@ func buildPatch(r *UpdateWorkItemRequest, current *api.WorkItem, itemURLBase str
 		}
 	}
 
-	if len(ops) == 0 && r.Parent == nil && len(r.PRArtifacts) == 0 && len(r.Predecessors) == 0 {
-		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --type, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --field, --parent, --link-pr, --predecessor")
+	if len(ops) == 0 && r.Parent == nil && len(r.PRArtifacts) == 0 && len(r.Predecessors) == 0 && len(r.LinkURLs) == 0 {
+		return nil, nil, fmt.Errorf("nothing to update: provide at least one of --title, --state, --type, --tags, --desc, --est, --remaining, --assign, --area, --iteration, --comment, --field, --parent, --link-pr, --link-url, --predecessor")
 	}
 	return ops, changed, nil
 }
@@ -281,6 +302,15 @@ func hasLink(wi *api.WorkItem, rel string, id int) bool {
 func hasArtifact(wi *api.WorkItem, url string) bool {
 	for _, rel := range wi.Relations {
 		if rel.Rel == "ArtifactLink" && strings.EqualFold(rel.URL, url) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasHyperlink(wi *api.WorkItem, url string) bool {
+	for _, rel := range wi.Relations {
+		if rel.Rel == "Hyperlink" && strings.EqualFold(rel.URL, url) {
 			return true
 		}
 	}

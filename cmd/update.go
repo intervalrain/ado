@@ -26,6 +26,7 @@ var (
 	updateComment   string
 	updateParent    int
 	updateLinkPRs   []int
+	updateLinkURLs  []string
 	updatePreds     []int
 	updateFields    []string
 	updateJSON      bool
@@ -46,6 +47,7 @@ Examples:
   ado update 1234 --parent 1200            # link under 1200 (replaces an existing parent)
   ado update 1234 --parent 0               # remove the parent link
   ado update 1234 --link-pr 9777           # bind PR 9777 to the work item
+  ado update 1234 --link-url https://…/_wiki/wikis/…/SD-X   # link a spec page (Hyperlink)
   ado update 1235 --predecessor 1234       # 1234 must finish before 1235
   ado update 1234 --assign "dev@example.com" --iteration "Proj\Sprint 12"
   ado update 1234 --comment "Blocked on review"
@@ -115,6 +117,12 @@ Examples:
 			}
 		}
 		req.LinkPRs = updateLinkPRs
+		for _, u := range updateLinkURLs {
+			if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
+				return fmt.Errorf("invalid --link-url %q: want an http(s) URL", u)
+			}
+		}
+		req.LinkURLs = updateLinkURLs
 		for _, id := range updatePreds {
 			if id <= 0 {
 				return fmt.Errorf("invalid predecessor id %d", id)
@@ -147,6 +155,7 @@ func init() {
 	updateCmd.Flags().StringVarP(&updateComment, "comment", "c", "", "add a comment to the discussion")
 	updateCmd.Flags().IntVarP(&updateParent, "parent", "p", 0, "parent work item ID (0 removes the parent link)")
 	updateCmd.Flags().IntSliceVar(&updateLinkPRs, "link-pr", nil, "bind pull request(s) to the work item (repeatable or comma-separated)")
+	updateCmd.Flags().StringSliceVar(&updateLinkURLs, "link-url", nil, "add web link(s), e.g. the SA / SD wiki page (repeatable or comma-separated)")
 	updateCmd.Flags().IntSliceVar(&updatePreds, "predecessor", nil, "link predecessor work item(s) that must finish first (repeatable or comma-separated)")
 	updateCmd.Flags().StringArrayVarP(&updateFields, "field", "f", nil, "set any field by reference name: Ref.Name=value (repeatable)")
 	updateCmd.Flags().BoolVar(&updateJSON, "json", false, "output result as JSON")

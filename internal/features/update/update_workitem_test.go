@@ -286,3 +286,42 @@ func TestBuildPatch_PredecessorNeedsCurrentRelations(t *testing.T) {
 		t.Fatal("expected an error without the current relations")
 	}
 }
+
+// A work item could not link a spec page (SA / SD in the wiki) with `ado`
+// (tool-gaps #36): a web link is a Hyperlink relation on the work item.
+const specURL = "https://dev.azure.com/org/proj/_wiki/wikis/proj.wiki/1/SD-Sensor-Info"
+
+func TestBuildPatch_LinkURLAddsHyperlink(t *testing.T) {
+	r := &UpdateWorkItemRequest{ID: 1, LinkURLs: []string{specURL}}
+	ops, changed, err := buildPatch(r, &api.WorkItem{}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 1 || ops[0].Op != "add" || ops[0].Path != "/relations/-" {
+		t.Fatalf("want one add /relations/- op, got %+v", ops)
+	}
+	v := ops[0].Value.(map[string]any)
+	if v["rel"] != "Hyperlink" || v["url"] != specURL {
+		t.Errorf("relation = %v", v)
+	}
+	if strings.Join(changed, ",") != "Link" {
+		t.Errorf("changed = %v", changed)
+	}
+}
+
+func TestBuildPatch_LinkURLAlreadyLinkedIsNoOp(t *testing.T) {
+	cur := &api.WorkItem{Relations: []api.Relation{{Rel: "Hyperlink", URL: specURL}}}
+	ops, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, LinkURLs: []string{specURL}}, cur, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 0 {
+		t.Fatalf("want no ops, got %+v", ops)
+	}
+}
+
+func TestBuildPatch_LinkURLWithoutCurrentRelationsIsAnError(t *testing.T) {
+	if _, _, err := buildPatch(&UpdateWorkItemRequest{ID: 1, LinkURLs: []string{specURL}}, nil, base); err == nil {
+		t.Fatal("expected an error: a link needs the current relations to stay idempotent")
+	}
+}
