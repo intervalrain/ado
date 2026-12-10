@@ -39,3 +39,12 @@ func TestFlattenIterations_UsesTheWorkItemPathForm(t *testing.T) {
 		t.Errorf("sprint = %+v", s)
 	}
 }
+
+func TestBuildSprintItemsWIQL_MatchesItemsThatWereEverMineInTheSprint(t *testing.T) {
+	got := BuildSprintItemsWIQL(`P\2026\It's Sprint`)
+	for _, want := range []string{`[System.IterationPath] EVER 'P\2026\It''s Sprint'`, "[System.AssignedTo] EVER @me"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("wiql %q lacks %q", got, want)
+		}
+	}
+}

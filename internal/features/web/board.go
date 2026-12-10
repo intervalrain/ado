@@ -18,6 +18,7 @@ type Source interface {
 	ListIterationNodes() ([]api.IterationNode, error)
 	ListTypeStates(workItemType string) ([]api.TypeState, error)
 	UpdateWorkItemFields(id int, ops []api.PatchOp) error
+	HistorySource
 }
 
 const (

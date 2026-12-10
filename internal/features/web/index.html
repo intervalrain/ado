@@ -173,6 +173,24 @@ details.epic .et small{font:12px var(--mono);color:var(--ink-3);font-weight:500;
 .erow .who.me{color:var(--ink);font-weight:650}
 .allclear{padding:18px;color:var(--ink-3);font-size:13px}
 
+/* ── burndown ── */
+.bd{padding:14px 16px 8px}
+.bd svg{display:block;width:100%;height:auto;overflow:visible}
+.bd .grid line{stroke:var(--line);stroke-width:1}
+.bd .axis text{font:11px var(--mono);fill:var(--ink-3)}
+.bd .wkend{fill:var(--wk)}
+.bd .ideal{fill:none;stroke:var(--ink-3);stroke-width:2;stroke-dasharray:5 5}
+.bd .scope{fill:none;stroke:var(--ink-2);stroke-width:2;opacity:.55}
+.bd .act{fill:none;stroke:var(--s-active);stroke-width:2;stroke-linejoin:round}
+.bd .area{fill:var(--s-active);opacity:.1}
+.bd .dot{fill:var(--s-active);stroke:var(--panel);stroke-width:2}
+.bd .endlab{font:600 12px var(--mono);fill:var(--ink)}
+.bd .hit{fill:transparent}.bd .hit:hover{fill:var(--wk)}
+.bd .tdy{stroke:var(--accent);stroke-width:2}
+select.sel{background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:5px 8px;font-size:12.5px;cursor:pointer}
+.tag{font:600 10.5px var(--mono);padding:1px 6px;border-radius:3px;border:1px solid currentColor;white-space:nowrap}
+.tag.add{color:var(--s-active)}.tag.out{color:var(--ink-3)}
+
 /* ── tooltip / toast / loading ── */
 #tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 11px;font-size:12px;max-width:380px;display:none;box-shadow:var(--shadow)}
 #tip b{display:block;font-size:12.5px;margin-bottom:4px}
@@ -195,6 +213,7 @@ details.epic .et small{font:12px var(--mono);color:var(--ink-3);font-weight:500;
     <button role="tab" data-tab="progress">任務進度<span class="cnt" id="c-progress"></span></button>
     <button role="tab" data-tab="gantt">甘特圖</button>
     <button role="tab" data-tab="epics">Epic 未結<span class="cnt" id="c-epics"></span></button>
+    <button role="tab" data-tab="burn">燃盡圖</button>
   </nav>
   <div class="sp"></div>
   <div class="meta">
@@ -226,6 +245,7 @@ const S = {
   q: '', types: new Set(), collapsedGrp: new Set(['done']),
   gRange: localStorage.getItem('ado.gRange') || '6w', gClosed: false, gCollapsed: new Set(),
   eMine: false,
+  bd: new Map(), bIter: localStorage.getItem('ado.bIter') || '', bMode: localStorage.getItem('ado.bMode') || 'hours',
 };
 
 /* ── data ── */
@@ -255,6 +275,7 @@ async function load() {
   $('#reload').classList.add('spin');
   try {
     S.board = await call('/api/board');
+    S.bd.clear();
     index();
     $('#who').textContent = S.board.me || '我的工作';
     document.title = (S.board.me || 'ado') + ' · 工作面板';
@@ -545,6 +566,114 @@ function viewEpics() {
   return h;
 }
 
+/* ── view: burndown ── */
+const WD = ['日','一','二','三','四','五','六'];
+function sprintChoices() {
+  return [...S.iter.values()].filter(it => it.e - it.s <= 45 && it.s <= S.today).sort((a, b) => b.s - a.s).slice(0, 12);
+}
+function loadBurn(path) {
+  if (S.bd.has(path)) return;
+  S.bd.set(path, {loading: true});
+  call('/api/burndown?iteration=' + encodeURIComponent(path))
+    .then(d => S.bd.set(path, d))
+    .catch(e => S.bd.set(path, {error: e.message}))
+    .finally(() => { if (S.tab === 'burn') render(); });
+}
+function viewBurndown() {
+  const opts = sprintChoices();
+  if (!opts.length) return `<div class="panel empty">沒有已開始、且有起迄日期的 Sprint</div>`;
+  if (!opts.some(o => o.path === S.bIter)) S.bIter = (S.cur && opts.includes(S.cur) ? S.cur : opts[0]).path;
+  const it = S.iter.get(S.bIter);
+  let h = `<div class="bar-row"><h2>我的燃盡圖</h2>
+    <select class="sel" id="bIter" aria-label="Sprint">${opts.map(o => `<option value="${esc(o.path)}"${o.path === S.bIter ? ' selected' : ''}>${esc(o.name)}　${o.start.slice(5)} → ${o.finish.slice(5)}${o === S.cur ? '（本 sprint）' : ''}</option>`).join('')}</select>
+    <span class="sp"></span>
+    <span class="seg">${[['hours','剩餘工時'],['count','項目數']].map(([k, l]) => `<button class="btn" data-bmode="${k}" aria-pressed="${S.bMode === k}">${l}</button>`).join('')}</span></div>`;
+  loadBurn(S.bIter);
+  const bd = S.bd.get(S.bIter);
+  if (bd.loading) return h + `<div class="panel loading">REPLAYING WORK ITEM HISTORY</div>`;
+  if (bd.error) return h + `<div class="panel empty">讀取失敗：${esc(bd.error)}</div>`;
+  if (!bd.days.length) return h + `<div class="panel empty">這個 Sprint 還沒開始</div>`;
+
+  const hours = S.bMode === 'hours';
+  const val = d => hours ? d.remaining : d.open;
+  const s0 = D(bd.start), s1 = D(bd.finish), days = bd.days.map(d => ({...d, n: D(d.date)}));
+  const first = days[0], last = days[days.length - 1];
+  const isWork = d => dow(d) !== 0 && dow(d) !== 6;
+  const wdTo = d => { let n = 0; for (let x = s0 + 1; x <= d; x++) if (isWork(x)) n++; return n; };
+  const totalWd = wdTo(s1) || 1, v0 = val(first);
+  const ideal = d => Math.max(0, v0 * (1 - wdTo(d) / totalWd));
+  const gap = val(last) - ideal(last.n);
+  const unit = hours ? 'h' : ' 張';
+  const fmt = v => hours ? hrs(v) : String(v);
+  const added = bd.items.filter(i => i.added > bd.start), left = bd.items.filter(i => i.left);
+  const done = last.total - last.open;
+  const ended = S.today > s1;
+
+  h += `<div class="kpis">
+    <div class="panel kpi"><div class="lbl">${hours ? '剩餘工時' : '未結項目'}</div><div class="val">${fmt(val(last))}<small>${unit}</small></div><div class="sub">第 1 天 ${fmt(v0)}${unit}</div></div>
+    <div class="panel kpi"><div class="lbl">理想應剩</div><div class="val">${fmt(Math.round(ideal(last.n) * 10) / 10)}<small>${unit}</small></div><div class="sub">只在工作日下降</div></div>
+    <div class="panel kpi ${gap > 0.05 ? 'warn' : ''}"><div class="lbl">${gap > 0.05 ? '⚠ 落後理想' : '與理想差距'}</div><div class="val">${gap > 0 ? '+' : ''}${fmt(Math.round(gap * 10) / 10)}<small>${unit}</small></div><div class="sub">${gap > 0.05 ? '比理想線多' : '在理想線上或之下'}</div></div>
+    <div class="panel kpi"><div class="lbl">已結案</div><div class="val">${done}<small> / ${last.total}</small></div><div class="meter"><i class="c-done" style="width:${last.total ? done / last.total * 100 : 0}%"></i></div></div>
+    <div class="panel kpi"><div class="lbl">中途加入</div><div class="val">${added.length}</div><div class="sub">${added.length ? hrs(added.reduce((a, i) => a + (isLeafType(i.type) ? i.remaining || 0 : 0), 0)) + ' h 目前剩餘' : '範圍沒有擴大'}</div></div>
+    <div class="panel kpi"><div class="lbl">${ended ? 'Sprint 已結束' : '剩餘天數'}</div><div class="val">${ended ? '–' : s1 - S.today}<small>${ended ? '' : ' 天'}</small></div><div class="sub">工作日 ${totalWd - wdTo(Math.min(S.today, s1))} 天${left.length ? ` · 移出 ${left.length} 張` : ''}</div></div>
+  </div>`;
+
+  // chart geometry
+  const W = Math.max(640, Math.min(1632, innerWidth - 80)), H = 340, ml = 52, mr = 64, mt = 14, mb = 34;
+  const pw = W - ml - mr, ph = H - mt - mb, n = s1 - s0 + 1, step = pw / Math.max(1, n - 1);
+  const yMaxRaw = Math.max(v0, ...days.map(val), ...(hours ? [] : days.map(d => d.total)), 1);
+  const tick = (() => { const r = yMaxRaw / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(m => m * p).find(t => t >= r); })();
+  const yMax = Math.ceil(yMaxRaw * 1.05 / tick) * tick;
+  const X = d => ml + (d - s0) * step, Y = v => mt + ph - v / yMax * ph;
+  let g = '';
+  for (let d = s0; d <= s1; d++) if (!isWork(d)) g += `<rect class="wkend" x="${X(d) - step / 2}" y="${mt}" width="${step}" height="${ph}"/>`;
+  g += '<g class="grid">';
+  for (let v = 0; v <= yMax; v += tick) g += `<line x1="${ml}" x2="${ml + pw}" y1="${Y(v)}" y2="${Y(v)}"/>`;
+  g += '</g><g class="axis">';
+  for (let v = 0; v <= yMax; v += tick) g += `<text x="${ml - 8}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  const every = Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
+  for (let d = s0; d <= s1; d++) if ((d - s0) % every === 0 || d === s1)
+    g += `<text x="${X(d)}" y="${H - 12}" text-anchor="middle"${d === S.today ? ' style="fill:var(--accent);font-weight:700"' : ''}>${md(d)}</text>`;
+  g += '</g>';
+  let ip = []; for (let d = s0; d <= s1; d++) ip.push(`${X(d)},${Y(ideal(d))}`);
+  g += `<polyline class="ideal" points="${ip.join(' ')}"/>`;
+  if (!hours) g += `<polyline class="scope" points="${days.map(d => `${X(d.n)},${Y(d.total)}`).join(' ')}"/>`;
+  const pts = days.map(d => `${X(d.n)},${Y(val(d))}`);
+  g += `<polygon class="area" points="${X(first.n)},${Y(0)} ${pts.join(' ')} ${X(last.n)},${Y(0)}"/>`;
+  g += `<polyline class="act" points="${pts.join(' ')}"/>`;
+  if (S.today >= s0 && S.today <= s1) g += `<line class="tdy" x1="${X(S.today)}" x2="${X(S.today)}" y1="${mt}" y2="${mt + ph}"/>`;
+  g += days.map(d => `<circle class="dot" cx="${X(d.n)}" cy="${Y(val(d))}" r="4"/>`).join('');
+  g += `<text class="endlab" x="${X(last.n) + 9}" y="${Y(val(last)) + 4}">${fmt(val(last))}${hours ? 'h' : ''}</text>`;
+  const byN = new Map(days.map(d => [d.n, d]));
+  for (let d = s0; d <= s1; d++) {
+    const x = byN.get(d);
+    const tipTxt = `${iso(d).slice(5).replace('-', '/')}（${WD[dow(d)]}）${isWork(d) ? '' : '・假日'}｜` + (x
+      ? `剩 ${hrs(x.remaining)}h${x.unset ? `（${x.unset} 張未填）` : ''}｜未結 ${x.open} / ${x.total} 張｜理想 ${fmt(Math.round(ideal(d) * 10) / 10)}${unit}`
+      : `理想 ${fmt(Math.round(ideal(d) * 10) / 10)}${unit}｜尚未到這天`);
+    g += `<rect class="hit" x="${X(d) - step / 2}" y="${mt}" width="${step}" height="${ph}" data-tip="${esc(tipTxt)}"/>`;
+  }
+  h += `<div class="panel bd"><div class="legend" style="margin:0 0 8px 4px">
+      <span><i class="sw" style="background:var(--s-active)"></i>${hours ? '實際剩餘工時' : '未結項目'}</span>
+      ${hours ? '' : '<span><i class="sw" style="background:var(--ink-2);opacity:.55;height:3px"></i>Sprint 內項目總數（範圍）</span>'}
+      <span><i class="sw" style="background:repeating-linear-gradient(90deg,var(--ink-3) 0 4px,transparent 4px 7px);height:3px"></i>理想線</span>
+      <span><i class="sw" style="background:var(--wk);border:1px solid var(--line-2)"></i>週末</span>
+      <span><i class="sw" style="background:var(--accent);width:2px"></i>今天</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(bd.name)} 每日${hours ? '剩餘工時' : '未結項目'}">${g}</svg></div>
+  <p class="muted" style="font-size:12px;margin:10px 2px 18px">依每張單的修訂歷史，重算每天結束時「在這個 Sprint、指派給我、不是 Removed」的項目。工時只加 Task / Bug / Issue 的 Remaining Work（Story 的不計，避免重複）${last.unset ? `；今天有 <b>${last.unset}</b> 張未結的 Task / Bug 沒填 Remaining，不會出現在工時線上` : ''}。</p>`;
+
+  const rows = bd.items.map(i => {
+    const tags = (i.added > bd.start ? `<span class="tag add">+ ${i.added.slice(5)} 加入</span> ` : '') + (i.left ? `<span class="tag out">${i.left.slice(5)} 移出</span>` : '');
+    return `<tr class="row"><td class="id">${link(i, '#' + i.id)}</td><td>${tyBadge(i)}</td><td><span class="ttl">${link(i, esc(i.title))}</span></td>
+      <td>${esc(i.state)}</td><td class="r num">${!isClosed(i) && isLeafType(i.type) ? (i.remaining ? hrs(i.remaining) : '<span class="muted">–</span>') : '<span class="muted">–</span>'}</td>
+      <td class="num" style="font-size:12px;white-space:nowrap">${i.closed ? i.closed.slice(5) : ''}</td><td>${tags}</td></tr>`;
+  }).join('');
+  h += `<div class="bar-row"><h2>Sprint 內的項目</h2><span class="cnt muted num">${bd.items.length}</span></div>
+    <div class="panel" style="overflow:hidden"><table class="items"><thead><tr><th>ID</th><th>類型</th><th>標題</th><th>狀態</th><th class="r">剩餘 h</th><th>結案</th><th>範圍</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="7" class="empty">這個 Sprint 沒有我的項目</td></tr>`}</tbody></table></div>`;
+  return h;
+}
+const isLeafType = t => t === 'Task' || t === 'Bug' || t === 'Issue';
+
 /* ── render & events ── */
 function render(resetScroll) {
   if (!S.board) return;
@@ -553,7 +682,7 @@ function render(resetScroll) {
   $('#c-progress').textContent = S.board.items.filter(i => i.mine && !isClosed(i)).length;
   $('#c-epics').textContent = S.board.epics.length;
   const focus = document.activeElement && document.activeElement.id === 'q' ? document.activeElement.selectionStart : null;
-  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : viewProgress();
+  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : S.tab === 'burn' ? viewBurndown() : viewProgress();
   if (focus != null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
   const g2 = $('#gt');
   if (g2) { if (keep) { g2.scrollLeft = keep[0]; g2.scrollTop = keep[1]; } else scrollToday(); }
@@ -571,6 +700,7 @@ async function save(id, change, ctl) {
     fresh.mine = item.mine || fresh.assignee === S.board.me;
     S.board.items[S.board.items.indexOf(item)] = fresh;
     index();
+    S.bd.clear();
     toast(`#${id} ${change.state ? '→ ' + fresh.state : '剩餘 ' + hrs(fresh.remaining || 0) + 'h'}`);
   } catch (e) { toast(`#${id} 更新失敗：${e.message}`, true); }
   render();
@@ -582,16 +712,18 @@ document.addEventListener('change', e => {
   else if (t.dataset.rem) { if (t.value !== '') save(+t.dataset.rem, {remaining: +t.value}, t); }
   else if (t.id === 'gClosed') { S.gClosed = t.checked; render(); }
   else if (t.id === 'eMine') { S.eMine = t.checked; render(); }
+  else if (t.id === 'bIter') { S.bIter = t.value; localStorage.setItem('ado.bIter', S.bIter); render(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.rem) e.target.blur(); });
 document.addEventListener('click', e => {
   if (e.target.closest('.st')) { if (e.target.closest('summary')) e.preventDefault(); return; }   // a state pill never toggles its epic
-  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-range],[data-tw],#gFold,#gToday,#reload,#theme');
+  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-range],[data-bmode],[data-tw],#gFold,#gToday,#reload,#theme');
   if (!t) return;
   if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); }
   else if (t.dataset.type) { S.types.has(t.dataset.type) ? S.types.delete(t.dataset.type) : S.types.add(t.dataset.type); render(); }
   else if (t.dataset.grp) { const k = t.dataset.grp; S.collapsedGrp.has(k) ? S.collapsedGrp.delete(k) : S.collapsedGrp.add(k); render(); }
+  else if (t.dataset.bmode) { S.bMode = t.dataset.bmode; localStorage.setItem('ado.bMode', S.bMode); render(); }
   else if (t.dataset.range) { S.gRange = t.dataset.range; localStorage.setItem('ado.gRange', S.gRange); render(true); }
   else if (t.dataset.tw) { const id = +t.dataset.tw; S.gCollapsed.has(id) ? S.gCollapsed.delete(id) : S.gCollapsed.add(id); render(); }
   else if (t.id === 'gFold') {

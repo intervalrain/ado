@@ -21,6 +21,8 @@ import (
 //	30 Epic(New, Other) -> 31 Task(New, Other)        (not mine at all)
 type fakeSrc struct {
 	items   map[int]api.RawItem
+	revs    map[int][]api.RawItem
+	nodes   []api.IterationNode
 	patches [][]api.PatchOp
 	failOn  func(ops []api.PatchOp) error
 }
@@ -76,7 +78,16 @@ func (f *fakeSrc) GetWorkItemsBatch(ids []int, _ []string) ([]api.RawItem, error
 	}
 	return out, nil
 }
-func (f *fakeSrc) ListIterationNodes() ([]api.IterationNode, error) { return nil, nil }
+func (f *fakeSrc) ListIterationNodes() ([]api.IterationNode, error) { return f.nodes, nil }
+func (f *fakeSrc) MyIdentityID() (string, error)                    { return "me-id", nil }
+func (f *fakeSrc) SprintItemIDs(string) ([]int, error) {
+	var ids []int
+	for id := range f.revs {
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+func (f *fakeSrc) ItemRevisions(id int) ([]api.RawItem, error) { return f.revs[id], nil }
 func (f *fakeSrc) ListTypeStates(string) ([]api.TypeState, error) {
 	return []api.TypeState{{Name: "New", Category: "Proposed"}}, nil
 }

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado web` has a **燃盡圖** (burndown) tab: pick a sprint and see, day by day, my remaining hours (Task / Bug / Issue) or open items in it against an ideal line that only drops on working days. Each day is replayed from the items' revision history, so items added, moved out or reassigned mid-sprint count only on the days they were mine in that sprint.
 - `ado update <id> --predecessor <id,...>` links the items that must finish first (Dependency-Reverse); an existing link is not added again.
 - `ado web` serves a local dashboard on 127.0.0.1 (`--port`, `--days`, `--no-open`): my progress, a gantt chart, the not-Closed descendants of each of my epics, and inline edits of state and remaining work.
 - `ado pr --update <id> -r <reviewer> -o <reviewer>` adds required / optional reviewers to an existing PR (before, `-r` and `-o` were silently ignored with `--update`); alone it does not touch title or description.

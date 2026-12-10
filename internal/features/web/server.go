@@ -71,6 +71,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, b)
 
+	case r.URL.Path == "/api/burndown" && r.Method == http.MethodGet:
+		it := r.URL.Query().Get("iteration")
+		if it == "" {
+			writeErr(w, http.StatusBadRequest, "iteration is required")
+			return
+		}
+		bd, err := BuildBurndown(s.src, it, s.now())
+		switch {
+		case errors.Is(err, errNoSprint), errors.Is(err, errNoSprintDates):
+			writeErr(w, http.StatusBadRequest, err.Error())
+		case err != nil:
+			writeErr(w, http.StatusBadGateway, adoMessage(err))
+		default:
+			writeJSON(w, http.StatusOK, bd)
+		}
+
 	case strings.HasPrefix(r.URL.Path, "/api/items/") && r.Method == http.MethodPost:
 		id, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/items/"))
 		if err != nil || id <= 0 {

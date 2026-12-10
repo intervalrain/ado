@@ -22,12 +22,13 @@ var (
 
 var webCmd = &cobra.Command{
 	Use:   "web",
-	Short: "Open a local dashboard of my work items: progress, gantt, open items per epic, inline edits",
+	Short: "Open a local dashboard of my work items: progress, gantt, open items per epic, burndown, inline edits",
 	Long: `Serve a single-user dashboard on 127.0.0.1 and open it in the browser:
 
   - my progress: this sprint, open / active / overdue, remaining hours
   - my gantt chart, grouped Epic > Feature > Story > Task
   - for each of my epics, the descendants that are not Closed
+  - a burndown of my remaining work in a sprint, replayed from item history
   - change an item's state or remaining work right on the page
 
 The page talks only to this process, which holds the PAT; nothing is exposed
