@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/rainhu/ado/internal/features/pr"
 	"github.com/spf13/cobra"
@@ -163,6 +165,9 @@ Examples:
 			return mediator.Send(context.Background(), req, os.Stdout)
 		}
 
+		if err := checkPRTitle(args); err != nil {
+			return err
+		}
 		req := &pr.CreatePRRequest{
 			Title:        args[0],
 			TargetBranch: prBranch,
@@ -174,6 +179,34 @@ Examples:
 		}
 		return mediator.Send(context.Background(), req, os.Stdout)
 	},
+}
+
+// prReadActions are bare words that name a read action. As the whole title of
+// a new PR they are almost certainly a mistyped subcommand ("ado pr show 7308"
+// for "ado pr --show 7308"), so creating a PR would be the wrong side effect.
+var prReadActions = map[string]bool{
+	"show": true, "list": true, "view": true, "get": true, "status": true, "ls": true,
+}
+
+// checkPRTitle refuses a PR title that is a single bare read-action word,
+// before any git push or API call. Multi-word titles are always accepted.
+func checkPRTitle(args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	word := strings.ToLower(strings.TrimSpace(args[0]))
+	if !prReadActions[word] {
+		return nil
+	}
+	hint := "ado pr --show <id>"
+	if len(args) > 1 {
+		if id, err := strconv.Atoi(strings.TrimSpace(args[1])); err == nil && id > 0 {
+			hint = fmt.Sprintf("ado pr --show %d", id)
+		}
+	} else if word == "list" || word == "ls" || word == "status" {
+		hint = "ado pr"
+	}
+	return fmt.Errorf("%q looks like a command, not a PR title; did you mean: %s?", strings.TrimSpace(args[0]), hint)
 }
 
 // prListCategory resolves the listing category from the mutually-exclusive

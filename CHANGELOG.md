@@ -21,6 +21,7 @@
 - Query TUI columns now have sensible widths: Tags / Assigned To are capped at 20, Type at 12, State at 10, and Title takes the remaining terminal width. Longer cells are truncated with `…` (full value still shown when editing and still matched by `/` filter).
 
 ### Fixed
+- `ado pr show 7308` no longer creates a PR titled "show": a title that is a single read-action word (`show`, `list`, `view`, `get`, `status`, `ls`) is refused before any push or API call, with a hint such as `did you mean: ado pr --show 7308?`. Multi-word titles are unaffected.
 - `ado new` no longer gives a user story, feature, epic, bug or issue 6 h of estimate and remaining work: without `--est`, only a task gets the default 6 h.
 - `ado pr` can open and list PRs in a project wiki: repositories are listed with `includeHidden=true`, since wikis are hidden repos.
 
