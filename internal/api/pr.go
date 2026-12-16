@@ -201,6 +201,38 @@ type identitySearchResponse struct {
 
 // SearchIdentity finds a user identity by display name or email prefix.
 func (c *Client) SearchIdentity(query string) (*IdentitySearchResult, error) {
+	found, err := c.searchIdentities(query)
+	if err != nil {
+		return nil, err
+	}
+	return &found[0], nil
+}
+
+// FindIdentity finds the one user whose display name is name (case-insensitive). The
+// picker matches prefixes, so its first hit may be someone else.
+func (c *Client) FindIdentity(name string) (*IdentitySearchResult, error) {
+	found, err := c.searchIdentities(name)
+	if err != nil {
+		return nil, err
+	}
+	var match *IdentitySearchResult
+	for i := range found {
+		if !strings.EqualFold(found[i].DisplayName, name) || (match != nil && match.ID == found[i].ID) {
+			continue
+		}
+		if match != nil {
+			return nil, fmt.Errorf("more than one user is named %q", name)
+		}
+		match = &found[i]
+	}
+	if match == nil || match.ID == "" {
+		return nil, fmt.Errorf("no user is named exactly %q", name)
+	}
+	return match, nil
+}
+
+// searchIdentities returns the identity picker's hits, at least one.
+func (c *Client) searchIdentities(query string) ([]IdentitySearchResult, error) {
 	u := fmt.Sprintf(
 		"%s/_apis/identitypicker/identities?api-version=7.1-preview.1",
 		c.BaseURL(),
@@ -220,7 +252,7 @@ func (c *Client) SearchIdentity(query string) (*IdentitySearchResult, error) {
 	if len(resp.Results) == 0 || len(resp.Results[0].Identities) == 0 {
 		return nil, fmt.Errorf("no identity found for %q", query)
 	}
-	return &resp.Results[0].Identities[0], nil
+	return resp.Results[0].Identities, nil
 }
 
 // CreatePullRequestInput holds the parameters for creating a PR.

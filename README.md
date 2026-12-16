@@ -40,7 +40,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado pr --show <pr>` | Show one PR: status, branches, votes, work items, review threads | `--show <pr>`, `--json` |
 | `ado pr [title]` | Create a PR from the current branch | `-n/--branch <target>`, `-d/--desc`, `-r/--reviewer` (required), `-o/--optional`, `--draft`, `--auto-complete` (squash merge) |
 | `ado pr --update <pr>` | Edit a PR's title or description, retarget it, add reviewers, publish a draft | `--update <pr>`, `--title`, `-d/--desc`, `-n/--branch` (new target), `-r/--reviewer`, `-o/--optional`, `--publish` |
-| `ado pr --comment <pr>` | Open a comment thread, reply in one, or resolve it | `--comment <pr>`, `-d/--desc <markdown>`, `--thread <id>` (reply), `--resolve` (set the thread to fixed) |
+| `ado pr --comment <pr>` | Open a comment thread, reply in one, or resolve it | `--comment <pr>`, `-d/--desc <markdown>` (`@<Display.Name>` tags a person), `--thread <id>` (reply), `--resolve` (set the thread to fixed) |
 | `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
 | `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
 | `ado pipeline` | List pipelines with their latest build, or one pipeline's builds | `-i/--id <definition id>`, `-t/--top 5` |

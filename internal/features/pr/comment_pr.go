@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"regexp"
 
 	"github.com/rainhu/ado/internal/api"
 	"github.com/rainhu/ado/internal/cqrs"
@@ -40,13 +41,17 @@ func (h *CommentPRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wr
 	if r.Resolve && r.ThreadID <= 0 {
 		return fmt.Errorf("--resolve needs --thread <id>")
 	}
+	content, err := resolveMentions(h.client, r.Content)
+	if err != nil {
+		return err
+	}
 	p, err := h.client.GetPullRequest(r.PRID)
 	if err != nil {
 		return fmt.Errorf("get PR #%d: %w", r.PRID, err)
 	}
 	if r.ThreadID > 0 {
-		if r.Content != "" {
-			if _, err := h.client.ReplyPRThread(p.Repository.ID, p.ID, r.ThreadID, r.Content); err != nil {
+		if content != "" {
+			if _, err := h.client.ReplyPRThread(p.Repository.ID, p.ID, r.ThreadID, content); err != nil {
 				return fmt.Errorf("reply in thread %d of PR #%d: %w", r.ThreadID, r.PRID, err)
 			}
 			fmt.Fprintf(w, "Reply added to thread %d of PR #%d (%s)\n", r.ThreadID, p.ID, p.Repository.Name)
@@ -60,11 +65,36 @@ func (h *CommentPRHandler) Handle(ctx context.Context, req cqrs.Request, w io.Wr
 		fmt.Fprintf(w, "%s\n", h.client.PRWebURL(p.Repository.Name, p.ID))
 		return nil
 	}
-	id, err := h.client.CreatePRThread(p.Repository.ID, p.ID, r.Content)
+	id, err := h.client.CreatePRThread(p.Repository.ID, p.ID, content)
 	if err != nil {
 		return fmt.Errorf("comment on PR #%d: %w", r.PRID, err)
 	}
 	fmt.Fprintf(w, "Comment thread %d added to PR #%d (%s)\n%s\n",
 		id, p.ID, p.Repository.Name, h.client.PRWebURL(p.Repository.Name, p.ID))
 	return nil
+}
+
+// mentionPattern is "@<Display.Name>". Azure DevOps notifies only for "@<identity id>".
+var (
+	mentionPattern    = regexp.MustCompile(`@<([^<>\r\n]+)>`)
+	identityIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+)
+
+// resolveMentions replaces each "@<Display.Name>" with the user's identity ID. A name
+// that matches no single user is an error, so a comment never tags the wrong person.
+func resolveMentions(c *api.Client, text string) (string, error) {
+	var firstErr error
+	out := mentionPattern.ReplaceAllStringFunc(text, func(m string) string {
+		name := mentionPattern.FindStringSubmatch(m)[1]
+		if firstErr != nil || identityIDPattern.MatchString(name) {
+			return m
+		}
+		who, err := c.FindIdentity(name)
+		if err != nil {
+			firstErr = fmt.Errorf("mention %s: %w", m, err)
+			return m
+		}
+		return "@<" + who.ID + ">"
+	})
+	return out, firstErr
 }

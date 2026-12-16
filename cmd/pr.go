@@ -57,6 +57,7 @@ With --show <id>: print one PR in full — status, branches, reviewers and
 their votes, linked work items and the description. Works from any directory.
 
 With --comment <id>: add one comment thread (markdown, from -d) to a PR.
+@<Display.Name> in -d tags that person.
 Works from any directory.
 
 With --vote <id> --as <vote>: cast your vote on a PR (approve, suggest,
