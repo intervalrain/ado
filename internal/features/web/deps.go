@@ -36,14 +36,15 @@ const (
 // DepNode is one thing in the dependency graph. Key is "#id" for a work item,
 // "!id" for a pull request and "wiki:<url>" for a wiki page.
 type DepNode struct {
-	Key      string `json:"key"`
-	ID       int    `json:"id,omitempty"`
-	Type     string `json:"type"`
-	Title    string `json:"title"`
-	State    string `json:"state,omitempty"`
-	Cat      string `json:"cat"` // new, active, resolved, done, gone, doc (has no state) or missing
-	Assignee string `json:"assignee,omitempty"`
-	URL      string `json:"url,omitempty"`
+	Key       string `json:"key"`
+	ID        int    `json:"id,omitempty"`
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	State     string `json:"state,omitempty"`
+	Cat       string `json:"cat"` // new, active, resolved, done, gone, doc (has no state) or missing
+	Assignee  string `json:"assignee,omitempty"`
+	CreatedBy string `json:"createdBy,omitempty"` // a work item's creator; decides who verifies a Bug
+	URL       string `json:"url,omitempty"`
 }
 
 // DepEdge says that From has to finish before To.
@@ -407,6 +408,7 @@ func (d *depReader) node(b *depBuild, key string) (DepNode, error) {
 		return n, nil
 	}
 	n.Type, n.Title, n.State, n.Assignee = it.Str("System.WorkItemType"), it.Str("System.Title"), it.Str(fState), it.Str("System.AssignedTo")
+	n.CreatedBy = it.Str("System.CreatedBy")
 	var err error
 	n.Cat, err = d.itemCat(n.Type, n.State)
 	return n, err

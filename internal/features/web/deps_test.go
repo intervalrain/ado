@@ -92,6 +92,17 @@ func TestDeps_WalksBlockersAndBlockedItemsTransitively(t *testing.T) {
 	}
 }
 
+func TestDeps_NodeCarriesWhoCreatedTheItem(t *testing.T) {
+	f := newDepFake()
+	it := f.items[3]
+	it.Fields["System.CreatedBy"] = map[string]any{"displayName": "Tester"}
+	f.items[3] = it
+	g := buildDeps(t, f, "#2")
+	if n := g.node("#3"); n == nil || n.CreatedBy != "Tester" {
+		t.Errorf("#3 = %+v, want CreatedBy Tester", n)
+	}
+}
+
 func TestDeps_OpenChildrenPRsAndWikiPagesBlockAnItem(t *testing.T) {
 	f := newDepFake()
 	wiki := "https://x/P/_wiki/wikis/P.wiki/77/SD-Thing"
