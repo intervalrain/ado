@@ -26,6 +26,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado query` | Run a saved query and list its work items | `-i/--id <name or id>`, `--json` |
 | `ado show <id> [id...]` | Show work items in full, with parent, description and attachments | `--attachments <dir>` (save attached files), `--json` |
 | `ado tree <id>` | Show a work item and all its descendants with state, assignee, remaining | `--open` (unfinished only, with their ancestors), `--json` (flat list with ancestor path) |
+| `ado deps <id \| !prId>` | Show everything upstream that blocks a work item or PR: predecessors, children, linked PRs, spec wiki pages, walked to the end | `--open` (hide finished blockers and what is behind them), `--json` (nodes with depth and the keys they block) |
 | `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
 | `ado web` | Open a local dashboard of my work items: progress, gantt, open descendants per epic, sprint burndown, my pull requests, dependency tree, inline state / remaining edits | `--port 7420`, `--days 60` (also show items closed within N days), `--no-open` |
 | `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est` (default 6 for a task, none otherwise), `-p/--parent <id>`, `--tags "a;b"` |
@@ -179,6 +180,28 @@ ado tree 43038 --open --json
 |------|------|
 | `--open` | 只列未完成的項目及通往它們的上層 |
 | `--json` | 以扁平 JSON 清單輸出，每筆帶祖先路徑 |
+
+#### `ado deps <id | !prId>` — 往上游追出所有擋住它的東西
+
+從一張工作項目或一個 PR 往上游走，列出直接或間接擋住它的東西，以它為根的樹狀呈現：
+
+- 工作項目被擋：Predecessor link、children、掛在上面的 PR、連結的 spec wiki 頁
+- PR（`!123`）被擋：它的工作項目的 predecessor
+- 每個 blocker 再用同樣規則往上走到底（環會結束，最多 600 個節點）
+
+每行的 `<kind>` 說明它為何擋住上一層：`predecessor`、`child`、`pr`、`wiki`、`item`（PR 自己的工作項目）。
+它擋住的下游不列出；兩個方向都要看，用 `ado web` 的 dependency 分頁。Resolved 的項目與 approved 未 merge 的 PR 仍算未完成。
+
+```bash
+ado deps 43038
+ado deps 43038 --open
+ado deps '!10886' --open --json
+```
+
+| 旗標 | 說明 |
+|------|------|
+| `--open` | 隱藏已完成的 blocker（Closed、Removed、merged/abandoned PR、wiki 頁）與其後的分支 |
+| `--json` | 以 JSON 輸出，每個節點帶 `depth` 與它擋住的 `blocks` |
 
 #### `ado web` — 我的工作面板（本機網頁）
 

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado deps <id | !prId>` prints, as a tree rooted at the item or PR, everything upstream that blocks it, walked to the end: predecessors, children, linked PRs and spec wiki pages; for a PR, the predecessors of its work items. `--open` hides finished blockers and what is behind them; `--json` gives each node its depth and the keys it blocks. Same rules as the dependency tab of `ado web`, without the downstream half.
 - `ado web` has a **相依關係** (dependency tree) tab (#8): everything that blocks a work item or pull request, and everything it blocks, directly or not. Predecessor links, children, linked pull requests and linked wiki pages count as blockers. Colored by state, details on hover, click opens the item, ◎ makes it the root, and clicking an item number (`#123` / `!123`) on any other tab opens its tree; it refreshes itself every 60 seconds, or at once with ↻ 立即更新.
 - `ado pr --comment` tags people: `@<Display.Name>` in `-d` becomes an Azure DevOps mention, which notifies them. Nothing is posted when no user, or more than one, has exactly that name.
 - `ado web` has a **Pull Requests** tab: active PRs waiting for my review (required first), created by me, and those I already voted on or that are drafts, with review status, each reviewer's vote, merge conflicts and age. Read-only.
