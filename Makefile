@@ -11,9 +11,11 @@ build:
 	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o $(APP_NAME) .
 
 ## Install to /usr/local/bin
+## (sudo only when /usr/local/bin/ado is not writable by me)
 install: build
-	sudo cp $(APP_NAME) /usr/local/bin/$(APP_NAME)
-	sudo codesign -f -s - /usr/local/bin/$(APP_NAME)
+	@if [ -w /usr/local/bin/$(APP_NAME) ] || { [ ! -e /usr/local/bin/$(APP_NAME) ] && [ -w /usr/local/bin ]; }; then SUDO=; else SUDO=sudo; fi; \
+	$$SUDO cp $(APP_NAME) /usr/local/bin/$(APP_NAME) && \
+	$$SUDO codesign -f -s - /usr/local/bin/$(APP_NAME)
 
 ## Cross-compile for all platforms
 cross:
