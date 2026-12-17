@@ -9,8 +9,9 @@ import (
 // RawItem is a work item with its fields left as ADO returned them, for callers
 // that need fields outside WorkItemFields (dates, parent, completed work).
 type RawItem struct {
-	ID     int            `json:"id"`
-	Fields map[string]any `json:"fields"`
+	ID        int            `json:"id"`
+	Fields    map[string]any `json:"fields"`
+	Relations []Relation     `json:"relations,omitempty"` // only from GetWorkItemsWithRelations
 }
 
 // Str returns a string field, or the display name of an identity field.
@@ -95,13 +96,27 @@ func (c *Client) DescendantIDs(rootIDs []int) ([]int, error) {
 // Items the caller cannot read are left out.
 func (c *Client) GetWorkItemsBatch(ids []int, fields []string) ([]RawItem, error) {
 	url := fmt.Sprintf("%s/%s/_apis/wit/workitemsbatch?api-version=7.1", c.BaseURL(), c.Project())
+	return c.workItemsBatch(url, ids, map[string]any{"fields": fields})
+}
+
+// GetWorkItemsWithRelations reads many work items with all fields and their
+// links (ADO does not allow picking fields then). It is not scoped to the
+// project, because links may cross projects. Unreadable items are left out.
+func (c *Client) GetWorkItemsWithRelations(ids []int) ([]RawItem, error) {
+	return c.workItemsBatch(c.BaseURL()+"/_apis/wit/workitemsbatch?api-version=7.1", ids, map[string]any{"$expand": "relations"})
+}
+
+func (c *Client) workItemsBatch(url string, ids []int, what map[string]any) ([]RawItem, error) {
 	var out []RawItem
 	for i := 0; i < len(ids); i += 200 {
 		end := min(i+200, len(ids))
 		var res struct {
 			Value []RawItem `json:"value"`
 		}
-		body := map[string]any{"ids": ids[i:end], "fields": fields, "errorPolicy": "Omit"}
+		body := map[string]any{"ids": ids[i:end], "errorPolicy": "Omit"}
+		for k, v := range what {
+			body[k] = v
+		}
 		if err := c.post(url, body, &res); err != nil {
 			return nil, fmt.Errorf("read work items: %w", err)
 		}

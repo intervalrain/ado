@@ -22,7 +22,7 @@ var (
 
 var webCmd = &cobra.Command{
 	Use:   "web",
-	Short: "Open a local dashboard of my work items: progress, gantt, open items per epic, burndown, pull requests, inline edits",
+	Short: "Open a local dashboard of my work items: progress, gantt, open items per epic, burndown, pull requests, dependency tree, inline edits",
 	Long: `Serve a single-user dashboard on 127.0.0.1 and open it in the browser:
 
   - my progress: this sprint, open / active / overdue, remaining hours
@@ -30,6 +30,7 @@ var webCmd = &cobra.Command{
   - for each of my epics, the descendants that are not Closed
   - a burndown of my remaining work in a sprint, replayed from item history
   - active pull requests: waiting for my review, created by me, already voted
+  - the dependency tree of a work item or pull request: what blocks it, what it blocks
   - change an item's state or remaining work right on the page
 
 The page talks only to this process, which holds the PAT; nothing is exposed

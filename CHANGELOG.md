@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `ado web` has a **相依關係** (dependency tree) tab (#8): everything that blocks a work item or pull request, and everything it blocks, directly or not. Predecessor links, children, linked pull requests and linked wiki pages count as blockers. Colored by state, details on hover, click opens the item, ◎ makes it the root; it refreshes itself every 20 seconds.
 - `ado pr --comment` tags people: `@<Display.Name>` in `-d` becomes an Azure DevOps mention, which notifies them. Nothing is posted when no user, or more than one, has exactly that name.
 - `ado web` has a **Pull Requests** tab: active PRs waiting for my review (required first), created by me, and those I already voted on or that are drafts, with review status, each reviewer's vote, merge conflicts and age. Read-only.
 - `ado web` has a **燃盡圖** (burndown) tab: pick a sprint and see, day by day, my remaining hours (Task / Bug / Issue) or open items in it against an ideal line that only drops on working days. Each day is replayed from the items' revision history, so items added, moved out or reassigned mid-sprint count only on the days they were mine in that sprint.

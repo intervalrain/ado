@@ -57,6 +57,9 @@ const ParentRel = "System.LinkTypes.Hierarchy-Reverse"
 // PredecessorRel links an item to one that must finish before it.
 const PredecessorRel = "System.LinkTypes.Dependency-Reverse"
 
+// SuccessorRel links an item to one that must wait for it.
+const SuccessorRel = "System.LinkTypes.Dependency-Forward"
+
 // ParentID returns the ID of the item's parent, or 0 when it has none.
 func (wi *WorkItem) ParentID() int {
 	for _, rel := range wi.Relations {

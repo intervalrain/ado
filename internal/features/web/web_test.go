@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -29,6 +30,12 @@ type fakeSrc struct {
 
 	created, reviewing []api.PullRequest
 	prErr              error
+
+	prs      map[int]api.PullRequest
+	prItems  map[int][]string
+	getPRErr error
+	prMu     sync.Mutex // pull requests are read in parallel
+	prReads  map[int]int
 }
 
 func raw(id int, typ, state, who string, parent int) api.RawItem {
@@ -97,6 +104,25 @@ func (f *fakeSrc) ListTypeStates(string) ([]api.TypeState, error) {
 }
 func (f *fakeSrc) ListMyCreatedPullRequests() ([]api.PullRequest, error) { return f.created, f.prErr }
 func (f *fakeSrc) ListMyReviewPullRequests() ([]api.PullRequest, error)  { return f.reviewing, nil }
+func (f *fakeSrc) GetWorkItemsWithRelations(ids []int) ([]api.RawItem, error) {
+	return f.GetWorkItemsBatch(ids, nil)
+}
+func (f *fakeSrc) GetPullRequest(id int) (*api.PullRequest, error) {
+	f.prMu.Lock()
+	defer f.prMu.Unlock()
+	if f.prReads == nil {
+		f.prReads = map[int]int{}
+	}
+	f.prReads[id]++
+	if f.getPRErr != nil {
+		return nil, f.getPRErr
+	}
+	if p, ok := f.prs[id]; ok {
+		return &p, nil
+	}
+	return nil, errors.New(`API 404: {"message":"TF401180: not found"}`)
+}
+func (f *fakeSrc) ListPRWorkItemIDs(_ string, id int) ([]string, error) { return f.prItems[id], nil }
 func (f *fakeSrc) PRWebURL(repo string, id int) string {
 	return fmt.Sprintf("https://x/_git/%s/pullrequest/%d", repo, id)
 }

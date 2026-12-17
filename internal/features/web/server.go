@@ -31,6 +31,7 @@ type Server struct {
 	closedDays int
 	token      string
 	now        func() time.Time
+	deps       *depReader
 }
 
 // NewServer builds the handler. webBase + <id> is an item's ADO web URL.
@@ -39,7 +40,8 @@ func NewServer(src Source, webBase string, closedDays int) (*Server, error) {
 	if _, err := rand.Read(buf); err != nil {
 		return nil, err
 	}
-	return &Server{src: src, webBase: webBase, closedDays: closedDays, token: hex.EncodeToString(buf), now: time.Now}, nil
+	return &Server{src: src, webBase: webBase, closedDays: closedDays, token: hex.EncodeToString(buf), now: time.Now,
+		deps: newDepReader(src, webBase)}, nil
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -94,6 +96,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, prs)
+
+	case r.URL.Path == "/api/deps" && r.Method == http.MethodGet:
+		g, err := s.deps.Build(r.URL.Query().Get("root"))
+		switch {
+		case errors.Is(err, errBadRoot):
+			writeErr(w, http.StatusBadRequest, err.Error())
+		case err != nil:
+			writeErr(w, http.StatusBadGateway, adoMessage(err))
+		default:
+			writeJSON(w, http.StatusOK, g)
+		}
 
 	case strings.HasPrefix(r.URL.Path, "/api/items/") && r.Method == http.MethodPost:
 		id, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/items/"))

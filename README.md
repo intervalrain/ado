@@ -27,7 +27,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado show <id> [id...]` | Show work items in full, with parent, description and attachments | `--attachments <dir>` (save attached files), `--json` |
 | `ado tree <id>` | Show a work item and all its descendants with state, assignee, remaining | `--open` (unfinished only, with their ancestors), `--json` (flat list with ancestor path) |
 | `ado search [term...]` | Find work items across the project by title or tag | `-t/--type story,feature`, `-s/--state New,Active`, `--tag <tag>` (repeatable), `--mine`, `--since YYYY-MM-DD`, `--top 50`, `--json` |
-| `ado web` | Open a local dashboard of my work items: progress, gantt, open descendants per epic, sprint burndown, my pull requests, inline state / remaining edits | `--port 7420`, `--days 60` (also show items closed within N days), `--no-open` |
+| `ado web` | Open a local dashboard of my work items: progress, gantt, open descendants per epic, sprint burndown, my pull requests, dependency tree, inline state / remaining edits | `--port 7420`, `--days 60` (also show items closed within N days), `--no-open` |
 | `ado new <title>` | Create a work item (default type task) | `-t/--type task/bug/epic/feature/issue/"user story"`, `-d/--desc`, `--repro` (Bug), `-e/--est` (default 6 for a task, none otherwise), `-p/--parent <id>`, `--tags "a;b"` |
 | `ado update <id>` | Change fields: title, state, type, hours, tags, text | `-T/--title`, `-s/--state`, `-t/--type`, `-e/--est`, `--remaining`, `--tags "a;b"`, `-d/--desc`, `--repro`, `-f/--field Ref.Name=value` (repeatable), `--json` |
 | `ado wiki` | Comments on wiki pages (subcommands below); the page ID is the number in the page URL | `--wiki <name>` (default: the project wiki) |
@@ -194,6 +194,7 @@ ado web --port 7500 --days 30 --no-open
 - **Epic 未結**：指派給我、或我有未結工作掛在底下的未結 Epic，列出所有狀態不是 Closed 的子孫。
 - **燃盡圖**：選一個 sprint，依每張單的修訂歷史重算每天結束時「在這個 sprint、指派給我」的剩餘工時（Task / Bug / Issue）或未結項目數，對照只在工作日下降的理想線；列出中途加入與移出的項目。
 - **Pull Requests**：進行中的 PR，分成「待我審查」（我還沒投票，必要審查者排前面）、「我開的」、「其他我是審查者的」（已投票或草稿）；顯示審查狀態、每位審查者的投票、衝突與開啟天數。唯讀，投票用 `ado pr --vote`。
+- **相依關係**：輸入 `#work item` 或 `!PR`（或在其他分頁按 ⇄），左邊是直接、間接擋住它的項目，右邊是被它擋住的項目，箭頭一律從「先完成」指向「等待中」。擋住一個項目的有：Predecessor、子項目、連結的 PR、以超連結掛上的 wiki 頁（`Related` 連結不算）。每 20 秒自動更新；重複的項目只展開一次，循環會標示，最多 600 個項目。wiki 頁不能當根。
 - 狀態下拉選單與「剩餘 h」欄位直接寫回 Azure DevOps。
 
 PAT 只留在這個 process 裡；API 只接受 loopback 的 Host 加上頁面內嵌的一次性 token。

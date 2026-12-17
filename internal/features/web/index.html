@@ -9,7 +9,7 @@
   --bg:#f3f1ec; --panel:#ffffff; --panel-2:#faf9f6; --ink:#15171b; --ink-2:#4d525b; --ink-3:#7f858f;
   --line:#e2dfd8; --line-2:#cfcbc2; --accent:#d9480f; --wk:rgba(21,23,27,.045);
   --s-new:#7d8490; --s-active:#2a78d6; --s-resolved:#c2409f; --s-done:#0aac23; --s-over:#dc3c3d;
-  --t-epic:#e06c00; --t-feature:#773b93; --t-story:#0098c7; --t-task:#a4880a; --t-bug:#cc293d; --t-issue:#5a6b7b;
+  --t-epic:#e06c00; --t-feature:#773b93; --t-story:#0098c7; --t-task:#a4880a; --t-bug:#cc293d; --t-issue:#5a6b7b; --s-doc:#0b8f86; --s-gone:#a98a5b;
   --sum:#3b4049; --shadow:0 1px 0 rgba(21,23,27,.04),0 8px 24px -12px rgba(21,23,27,.18);
   --sans:"Avenir Next","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
   --mono:"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
@@ -18,7 +18,7 @@
   --bg:#121315; --panel:#191a1d; --panel-2:#1f2024; --ink:#eceae4; --ink-2:#b3b0a8; --ink-3:#85827b;
   --line:#2b2c31; --line-2:#3c3d44; --accent:#ff7a3d; --wk:rgba(255,255,255,.035);
   --s-new:#8b919c; --s-active:#4a94ee; --s-resolved:#c2409f; --s-done:#0aac23; --s-over:#f05a5b;
-  --t-epic:#ff9a3d; --t-feature:#b784d6; --t-story:#3fc1ea; --t-task:#d6b93a; --t-bug:#f0616f; --t-issue:#8fa3b5;
+  --t-epic:#ff9a3d; --t-feature:#b784d6; --t-story:#3fc1ea; --t-task:#d6b93a; --t-bug:#f0616f; --t-issue:#8fa3b5; --s-doc:#2bb8ad; --s-gone:#c2a573;
   --sum:#c9c6bf; --shadow:0 1px 0 rgba(0,0,0,.3),0 8px 24px -12px rgba(0,0,0,.7);
 }
 *{box-sizing:border-box}
@@ -199,6 +199,33 @@ select.sel{background:var(--panel);border:1px solid var(--line-2);border-radius:
 .rv i{font:700 12px var(--mono);color:var(--ink-3)}
 .rv i.ok{color:var(--s-done)}.rv i.wait{color:var(--t-epic)}.rv i.no{color:var(--s-over)}
 
+/* ── dependency tree ── */
+.dep{border:0;background:none;color:var(--ink-3);cursor:pointer;padding:0 4px;font-size:13px}.dep:hover{color:var(--accent)}
+.ty.PR{color:var(--s-active)}.ty.Wiki{color:var(--s-doc)}
+.k-new{--k:var(--s-new)}.k-active{--k:var(--s-active)}.k-resolved{--k:var(--s-resolved)}.k-done{--k:var(--s-done)}
+.k-gone{--k:var(--s-gone)}.k-doc{--k:var(--s-doc)}.k-missing{--k:var(--s-over)}
+.legend .sw[class*=k-]{background:var(--k)}
+.dp{overflow:auto;max-height:calc(100vh - 230px);min-height:260px}
+.dp-in{position:relative}
+.dp svg{position:absolute;left:0;top:0;pointer-events:none}
+.dp path.e{fill:none;stroke:var(--ink-3);stroke-width:1.5;opacity:.55}
+.dp path.e.open{stroke:var(--s-over);opacity:1}
+.dp path.e.child{stroke-dasharray:6 4}.dp path.e.pr,.dp path.e.wiki{stroke-dasharray:2 3}
+.dp .hds{position:sticky;top:0;z-index:2;height:34px;background:var(--panel)}
+.dp .hd{position:absolute;top:10px;font-size:12px;font-weight:700;color:var(--ink-2);white-space:nowrap}
+.dn{position:absolute;width:250px;height:32px;display:flex;align-items:center;border:1px solid var(--k);border-left-width:6px;border-radius:6px;
+  background:var(--panel);background:color-mix(in srgb,var(--k) 13%,var(--panel))}
+.dn:hover{box-shadow:var(--shadow)}
+.dn.root{outline:2px solid var(--accent);outline-offset:2px}
+.dn.k-missing{border-style:dashed}
+.dn.k-gone .t{text-decoration:line-through}
+.dn>a{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:6px;padding-left:6px;text-decoration:none;font-size:12.5px}
+.dn .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn .id{font-size:12px;font-weight:650;flex:none}
+.dn .again{font:600 10.5px var(--mono);color:var(--ink-3);flex:none;padding-left:4px}.dn .again.cyc{color:var(--s-over)}
+.dn button{flex:none;border:0;background:none;cursor:pointer;color:var(--ink-3);padding:0 5px;height:100%;font:600 13px var(--mono)}
+.dn button:hover{color:var(--accent)}
+
 /* ── tooltip / toast / loading ── */
 #tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 11px;font-size:12px;max-width:380px;display:none;box-shadow:var(--shadow)}
 #tip b{display:block;font-size:12.5px;margin-bottom:4px}
@@ -223,6 +250,7 @@ select.sel{background:var(--panel);border:1px solid var(--line-2);border-radius:
     <button role="tab" data-tab="epics">Epic 未結<span class="cnt" id="c-epics"></span></button>
     <button role="tab" data-tab="burn">燃盡圖</button>
     <button role="tab" data-tab="pulls">Pull Requests<span class="cnt" id="c-pulls"></span></button>
+    <button role="tab" data-tab="deps">相依關係</button>
   </nav>
   <div class="sp"></div>
   <div class="meta">
@@ -255,6 +283,7 @@ const S = {
   gRange: localStorage.getItem('ado.gRange') || '6w', gClosed: false, gCollapsed: new Set(),
   eMine: false,
   pulls: null, pGrp: new Set(),
+  dRoot: localStorage.getItem('ado.dRoot') || '', dHist: [], dep: null, dErr: '', dAt: null, dFold: new Set(), dOpen: localStorage.getItem('ado.dOpen') === '1',
   bd: new Map(), bIter: localStorage.getItem('ado.bIter') || '', bMode: localStorage.getItem('ado.bMode') || 'hours',
 };
 
@@ -288,6 +317,7 @@ async function load() {
     S.bd.clear();
     loadPulls();
     index();
+    if (S.tab === 'deps') loadDeps();
     $('#who').textContent = S.board.me || '我的工作';
     document.title = (S.board.me || 'ado') + ' · 工作面板';
     $('#stamp').textContent = '更新於 ' + new Date(S.board.generatedAt).toLocaleTimeString('zh-TW', {hour: '2-digit', minute: '2-digit'});
@@ -409,7 +439,7 @@ function itemRow(i) {
   const canRem = !isClosed(i) && TYPE_RANK[i.type] === 3;
   return `<tr class="row"><td class="id">${link(i, '#' + i.id)}</td><td>${tyBadge(i)}</td>
     <td><span class="ttl">${link(i, esc(i.title))}</span>${anc ? `<span class="crumb" title="${esc(anc)}">${esc(anc)}</span>` : ''}</td>
-    <td class="itn">${esc(itName(i.iteration))}</td><td>${stateCtl(i)}</td>
+    <td class="itn">${esc(itName(i.iteration))}</td><td>${stateCtl(i)}${depBtn('#' + i.id)}</td>
     <td class="r">${canRem ? `<input class="rem" type="number" min="0" step="0.5" data-rem="${i.id}" value="${i.remaining || ''}" placeholder="–" aria-label="#${i.id} 剩餘工時">` : '<span class="muted num">–</span>'}</td>
     <td class="r num">${i.estimate ? hrs(i.estimate) : '<span class="muted">–</span>'}</td>
     <td>${od ? `<span class="late">逾期 ${od}d</span>` : isClosed(i) && i.closed ? `<span class="muted num" style="font-size:12px">${i.closed.slice(5)}</span>` : ''}</td></tr>`;
@@ -566,7 +596,7 @@ function viewEpics() {
       <span><div class="eprog">未結 <b>${m.open}</b> / ${m.total}　我的 <b>${m.mineOpen}</b>　已結 <b>${pct}%</b></div>
         <div class="meter" data-tip="已結 ${m.closed}｜待驗收 ${m.cnt.resolved}｜進行中 ${m.cnt.active}｜未開始 ${m.cnt.new}">${
           [['done', m.closed], ['resolved', m.cnt.resolved], ['active', m.cnt.active], ['new', m.cnt.new]].map(([c, n]) => n ? `<i class="c-${c}" style="flex:${n}"></i>` : '').join('')}</div></span>
-      ${stateCtl(e)}</summary>
+      <span style="white-space:nowrap">${stateCtl(e)}${depBtn('#' + e.id)}</span></summary>
       <div class="ebody">${m.rows.length ? m.rows.map(({i, depth}) => {
         const path = isClosed(i) || (S.eMine && !i.mine);
         return `<div class="erow ${path ? 'path' : ''}"><div class="l" style="padding-left:${depth * 20}px">${tyBadge(i)}<span class="id">${link(i, '#' + i.id)}</span><span class="t" title="${esc(i.title)}">${link(i, esc(i.title))}</span></div>
@@ -701,7 +731,7 @@ function viewPulls() {
   const row = r => {
     const [label, color] = PR_STATUS[r.status], age = Math.max(0, S.today - D(r.created));
     const a = text => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${text}</a>`;
-    return `<tr class="row"><td class="id">${a('!' + r.id)}</td>
+    return `<tr class="row"><td class="id" style="white-space:nowrap">${a('!' + r.id)}${depBtn('!' + r.id)}</td>
       <td><span class="ttl">${a(esc(r.title))}</span><span class="crumb" title="${esc(r.source + ' → ' + r.target)}">${esc(r.source)} → ${esc(r.target)}</span></td>
       <td class="itn">${esc(r.repo)}</td><td style="white-space:nowrap">${esc(r.author)}</td>
       <td><span class="pst"><i class="sw c-${color}"></i>${label}</span></td>
@@ -720,6 +750,146 @@ function viewPulls() {
   <p class="muted" style="font-size:12px;margin:10px 2px">「已核准」只看投票，不含 build 等 branch policy。</p>`;
 }
 
+/* ── view: dependency tree ──
+   An arrow runs from what must finish first to what waits for it, so blockers are
+   always left of the item they block. */
+const DEP_EVERY = 20000;
+const DEP_CAT = [['new', '未開始'], ['active', '進行中'], ['resolved', '待驗收 / PR 已核准'], ['done', '已結 / 已合併'], ['gone', '已移除 / 已放棄'], ['doc', '文件（無狀態）'], ['missing', '無法讀取或已刪除']];
+const DEP_KIND = {predecessor: '前置項目（Predecessor）', child: '子項目', pr: 'Pull Request', wiki: '規格文件'};
+const depBtn = key => `<button class="dep" data-droot="${esc(key)}" title="看相依關係" aria-label="${esc(key)} 的相依關係">⇄</button>`;
+const depOpen = n => ['new', 'active', 'resolved', 'missing'].includes(n.cat);       // still holds others up
+const depState = n => n.cat === 'missing' ? '無法讀取或已刪除' : n.cat === 'doc' ? '–' : n.state === 'completed' ? '已合併' : n.state === 'abandoned' ? '已放棄' :
+  n.key[0] === '!' ? PR_STATUS[n.state]?.[0] || n.state : n.state;
+const depIdent = n => n.type === 'Wiki' ? '¶' + (n.id || '') : n.key;
+const depBadge = n => n.type === 'Wiki' ? '<span class="ty Wiki">WIKI</span>' : n.type === 'Pull Request' ? '<span class="ty PR">PR</span>' :
+  n.type === 'Wiki PR' ? '<span class="ty Wiki">W-PR</span>' : n.type ? tyBadge(n) : '<span class="ty">?</span>';
+let depBusy = '';
+async function loadDeps() {
+  const root = S.dRoot;
+  if (!root || depBusy === root) return;                         // one request per root at a time
+  depBusy = root;
+  let dep = S.dep, err = '';
+  try { dep = await call('/api/deps?root=' + encodeURIComponent(root)); } catch (e) { err = e.message; }
+  if (depBusy === root) depBusy = '';
+  if (S.dRoot !== root) return;                                  // another root was picked meanwhile
+  const same = !err && S.dep && JSON.stringify(dep) === JSON.stringify(S.dep);
+  S.dErr = err;
+  if (!err) { S.dep = dep; S.dAt = new Date(); }
+  if (S.tab !== 'deps') return;
+  if (same && $('#dp')) depStamp(); else drawDeps();
+}
+function setDepRoot(key, back) {
+  key = key.trim(); if (/^\d+$/.test(key)) key = '#' + key;
+  if (!/^[#!]\d+$/.test(key)) { toast('請輸入 work item（#123）或 PR（!123）', true); return; }
+  if (key !== S.dRoot) {
+    if (S.dRoot && !back) S.dHist.push(S.dRoot);
+    S.dRoot = key; S.dep = null; S.dErr = ''; S.dFold.clear();
+    localStorage.setItem('ado.dRoot', key);
+  }
+  S.tab = 'deps'; localStorage.setItem('ado.tab', S.tab);
+  render(true); loadDeps();
+}
+setInterval(() => { if (S.tab === 'deps' && !document.hidden) loadDeps(); }, DEP_EVERY);
+document.addEventListener('visibilitychange', () => { if (S.tab === 'deps' && !document.hidden) loadDeps(); });
+
+// One side of the tree. An item is expanded where it is met first; elsewhere it
+// is drawn once more without its branch, which also ends cycles.
+function depSide(dir, byKey, next) {
+  const seen = new Set();
+  const walk = (key, path, kind) => {
+    const o = {key, kind, n: byKey.get(key), side: dir, fold: dir + key, kids: [], cyc: path.includes(key), again: seen.has(key)};
+    const ks = (next.get(key) || []).filter(e => !S.dOpen || !['done', 'gone'].includes(byKey.get(e.key).cat));
+    o.more = o.again ? 0 : ks.length;
+    if (o.again) return o;
+    seen.add(key);
+    if (path.length && S.dFold.has(o.fold)) return o;
+    o.kids = ks.map(e => walk(e.key, [...path, key], e.kind));
+    return o;
+  };
+  return walk(S.dep.root, [], '');
+}
+function depLayout(tree) {                                       // rows: a leaf takes one, a parent sits in the middle
+  let row = 0, depth = 0; const all = [];
+  const place = (o, d) => {
+    o.d = d; depth = Math.max(depth, d); all.push(o);
+    o.kids.forEach(k => place(k, d + 1));
+    o.r = o.kids.length ? (o.kids[0].r + o.kids[o.kids.length - 1].r) / 2 : row++;
+  };
+  place(tree, 0);
+  return {all, rows: row, depth};
+}
+function depCard(o, x, y) {
+  const n = o.n, root = !o.d;
+  const body = `${depBadge(n)}<span class="id">${esc(depIdent(n))}</span><span class="t">${esc(n.title || '（無法讀取）')}</span>`;
+  return `<div class="dn k-${n.cat} ${root ? 'root' : ''}" style="left:${x}px;top:${y}px" data-dn="${esc(n.key)}">
+    <a ${n.url ? `href="${esc(n.url)}" target="_blank" rel="noopener"` : ''}>${body}</a>${
+    o.cyc ? '<span class="again cyc">↺ 循環</span>' : o.again ? '<span class="again">↑ 重複</span>' : ''}${
+    !root && o.more ? `<button data-dfold="${esc(o.fold)}" aria-label="展開或收合">${S.dFold.has(o.fold) ? '+' + o.more : '−'}</button>` : ''}${
+    !root && n.type !== 'Wiki' ? `<button data-droot="${esc(n.key)}" title="以此為根" aria-label="以 ${esc(n.key)} 為根">◎</button>` : ''}</div>`;
+}
+function depBody() {
+  const g = S.dep, byKey = new Map(g.nodes.map(n => [n.key, n])), up = new Map(), down = new Map();
+  const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+  for (const e of g.edges) { push(up, e.to, {key: e.from, kind: e.kind}); push(down, e.from, {key: e.to, kind: e.kind}); }
+  const L = depLayout(depSide('u', byKey, up)), R = depLayout(depSide('d', byKey, down));
+  const CW = 250, GAP = 60, RH = 42, TOP = 44, PAD = 20;
+  const rl = L.all[0].r, rr = R.all[0].r, base = Math.max(rl, rr);       // both roots share a row
+  const X = o => PAD + (L.depth + (o.side === 'u' ? -o.d : o.d)) * (CW + GAP);
+  const Y = o => TOP + (o.r + base - (o.side === 'u' ? rl : rr)) * RH;
+  const W = PAD * 2 + (L.depth + R.depth) * (CW + GAP) + CW;
+  const H = TOP + Math.max(L.rows + base - rl, R.rows + base - rr) * RH + PAD;
+  let paths = '', cards = '';
+  for (const side of [L, R]) for (const o of side.all) {
+    if (o.d || side === L) cards += depCard(o, X(o), Y(o));
+    for (const k of o.kids) {
+      const [a, b] = o.side === 'u' ? [k, o] : [o, k];           // a blocks b
+      const x1 = X(a) + CW, y1 = Y(a) + 16, x2 = X(b) - 3, y2 = Y(b) + 16, m = (x1 + x2) / 2, open = depOpen(a.n);
+      paths += `<path class="e ${k.kind} ${open ? 'open' : ''}" marker-end="url(#${open ? 'ao' : 'ad'})" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`;
+    }
+  }
+  const rx = X(L.all[0]), head = (x, t) => `<span class="hd" style="left:${x}px">${t}</span>`;
+  const arrow = (id, c) => `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(${c})"/></marker>`;
+  return {x: rx, y: Y(L.all[0]), html: `<div class="dp-in" style="width:${W}px;height:${H}px">
+    <svg width="${W}" height="${H}" aria-hidden="true"><defs>${arrow('ao', '--s-over')}${arrow('ad', '--ink-3')}</defs>${paths}</svg>
+    <div class="hds">${L.depth ? head(rx - CW - GAP, '◀ 擋住它的') : ''}${head(rx, '選取的項目')}${R.depth ? head(rx + CW + GAP, '被它擋住的 ▶') : ''}</div>${cards}</div>`};
+}
+// The blockers of the root, found from the edges so that folding does not change the count.
+function depBlockers() {
+  const byKey = new Map(S.dep.nodes.map(n => [n.key, n])), seen = new Set([S.dep.root]), todo = [S.dep.root];
+  while (todo.length) { const k = todo.pop(); for (const e of S.dep.edges) if (e.to === k && !seen.has(e.from)) { seen.add(e.from); todo.push(e.from); } }
+  seen.delete(S.dep.root);
+  return [...seen].map(k => byKey.get(k));
+}
+function depStamp() {
+  const el = $('#dstamp'); if (!el) return;
+  const t = S.dAt ? S.dAt.toLocaleTimeString('zh-TW') : '';
+  el.className = S.dErr ? 'late' : 'muted';
+  el.textContent = S.dErr ? `⚠ 更新失敗：${S.dErr}${t ? `（顯示 ${t} 的資料）` : ''}` : t ? `每 ${DEP_EVERY / 1000} 秒自動更新 · ${t}` : '';
+}
+function drawDeps() {                                            // only the tree: the toolbar may hold half-typed input
+  const box = $('#dbox'); if (!box) return;
+  depStamp();
+  if (!S.dep) { box.innerHTML = S.dErr ? `<div class="panel empty">讀取失敗</div>` : `<div class="panel loading">LOADING DEPENDENCIES</div>`; return; }
+  const old = $('#dp'), b = depBody(), bl = depBlockers(), open = bl.filter(depOpen).length;
+  const at = old ? [old.scrollLeft - old.dataset.x, old.scrollTop - old.dataset.y] : null;
+  box.innerHTML = `<div class="bar-row"><span>${open ? `<b style="color:var(--s-over)">${open} 個未完成的項目擋住 ${esc(S.dep.root)}</b>` : `<b>沒有未完成的項目擋住 ${esc(S.dep.root)}</b>`}<span class="muted">（上游共 ${bl.length} 個）</span></span>
+      ${S.dep.truncated ? `<span class="late">⚠ 項目太多，只顯示前 ${S.dep.nodes.length} 個</span>` : ''}</div>
+    <div class="panel dp" id="dp" data-x="${b.x}" data-y="${b.y}">${b.html}</div>`;
+  const dp = $('#dp');
+  dp.scrollLeft = at ? b.x + at[0] : b.x - (dp.clientWidth - 250) / 2;       // the root stays where it was on screen
+  dp.scrollTop = at ? b.y + at[1] : b.y - dp.clientHeight / 2;
+}
+function viewDeps() {
+  const line = (cls, t) => `<span><svg width="30" height="8" class="dp" style="min-height:0;overflow:visible"><path class="e ${cls}" d="M0 4H30"/></svg>${t}</span>`;
+  return `<div class="bar-row"><button class="btn" id="dBack" ${S.dHist.length ? '' : 'disabled'}>← 上一個</button>
+      <input class="search" id="dRoot" placeholder="#work item 或 !PR，按 Enter" value="${esc(S.dRoot)}" aria-label="根項目">
+      <label class="chk"><input type="checkbox" id="dOpen" ${S.dOpen ? 'checked' : ''}>隱藏已結束的項目（連同其分支）</label>
+      <span class="sp"></span><span id="dstamp" class="muted" style="font-size:12.5px"></span></div>
+    <div class="legend" style="margin-bottom:8px">${DEP_CAT.map(([c, t]) => `<span><i class="sw k-${c}"></i>${t}</span>`).join('')}</div>
+    <div class="legend" style="margin-bottom:12px"><span>箭頭：先完成 → 等待中</span>${line('open', '還在擋')}${line('', '已不擋')}${line('', DEP_KIND.predecessor)}${line('child', DEP_KIND.child)}${line('pr', 'PR / 規格文件')}<span>◎ 以此為根</span></div>
+    <div id="dbox">${S.dRoot ? '' : '<div class="panel empty">輸入 work item 或 PR 編號，或在其他分頁按 ⇄</div>'}</div>`;
+}
+
 /* ── render & events ── */
 function render(resetScroll) {
   if (!S.board) return;
@@ -729,7 +899,8 @@ function render(resetScroll) {
   $('#c-epics').textContent = S.board.epics.length;
   $('#c-pulls').textContent = S.pulls.list ? S.pulls.list.filter(r => r.group === 'todo').length : '';
   const focus = document.activeElement && document.activeElement.id === 'q' ? document.activeElement.selectionStart : null;
-  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : S.tab === 'burn' ? viewBurndown() : S.tab === 'pulls' ? viewPulls() : viewProgress();
+  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : S.tab === 'burn' ? viewBurndown() : S.tab === 'pulls' ? viewPulls() : S.tab === 'deps' ? viewDeps() : viewProgress();
+  if (S.tab === 'deps' && S.dRoot) drawDeps();
   if (focus != null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
   const g2 = $('#gt');
   if (g2) { if (keep) { g2.scrollLeft = keep[0]; g2.scrollTop = keep[1]; } else scrollToday(); }
@@ -758,16 +929,20 @@ document.addEventListener('change', e => {
   if (t.dataset.state) save(+t.dataset.state, {state: t.value}, t);
   else if (t.dataset.rem) { if (t.value !== '') save(+t.dataset.rem, {remaining: +t.value}, t); }
   else if (t.id === 'gClosed') { S.gClosed = t.checked; render(); }
+  else if (t.id === 'dOpen') { S.dOpen = t.checked; localStorage.setItem('ado.dOpen', t.checked ? '1' : '0'); if (S.dep) drawDeps(); }
   else if (t.id === 'eMine') { S.eMine = t.checked; render(); }
   else if (t.id === 'bIter') { S.bIter = t.value; localStorage.setItem('ado.bIter', S.bIter); render(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.rem) e.target.blur(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.dataset.rem) e.target.blur(); else if (e.target.id === 'dRoot') setDepRoot(e.target.value); });
 document.addEventListener('click', e => {
   if (e.target.closest('.st')) { if (e.target.closest('summary')) e.preventDefault(); return; }   // a state pill never toggles its epic
-  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],#gFold,#gToday,#reload,#theme');
+  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],[data-droot],[data-dfold],#dBack,#gFold,#gToday,#reload,#theme');
   if (!t) return;
-  if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); }
+  if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); if (S.tab === 'deps') loadDeps(); }
+  else if (t.dataset.droot) { e.preventDefault(); setDepRoot(t.dataset.droot); }      // inside a <summary> it must not toggle the epic
+  else if (t.dataset.dfold) { const k = t.dataset.dfold; S.dFold.has(k) ? S.dFold.delete(k) : S.dFold.add(k); drawDeps(); }
+  else if (t.id === 'dBack') setDepRoot(S.dHist.pop(), true);
   else if (t.dataset.type) { S.types.has(t.dataset.type) ? S.types.delete(t.dataset.type) : S.types.add(t.dataset.type); render(); }
   else if (t.dataset.grp) { const k = t.dataset.grp; S.collapsedGrp.has(k) ? S.collapsedGrp.delete(k) : S.collapsedGrp.add(k); render(); }
   else if (t.dataset.pgrp) { const k = t.dataset.pgrp; S.pGrp.has(k) ? S.pGrp.delete(k) : S.pGrp.add(k); render(); }
@@ -788,9 +963,15 @@ document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && 
 /* tooltip */
 const tip = $('#tip');
 document.addEventListener('mousemove', e => {
-  const b = e.target.closest?.('[data-bar],[data-tip]');
+  const b = e.target.closest?.('[data-bar],[data-tip],[data-dn]');
   if (!b) { tip.style.display = 'none'; return; }
   if (b.dataset.tip) { const [h, ...rest] = b.dataset.tip.split('｜'); tip.innerHTML = `<b>${esc(h)}</b>${esc(rest.join(' · '))}`; }
+  else if (b.dataset.dn) {
+    const n = S.dep?.nodes.find(x => x.key === b.dataset.dn);
+    if (!n) { tip.style.display = 'none'; return; }
+    const row = (k, v) => v ? `<tr><td>${k}</td><td>${esc(v)}</td></tr>` : '';
+    tip.innerHTML = `<b>${esc(depIdent(n))} ${esc(n.title)}</b><table>${row('類型', n.type)}${row('狀態', depState(n))}${row(n.key[0] === '!' ? '作者' : '指派', n.assignee)}</table>`;
+  }
   else {
     const i = S.byId.get(+b.dataset.bar), sp = i.mine && !(S.kids.get(i.id) || []).length ? span(i) : null;
     const row = (k, v) => v ? `<tr><td>${k}</td><td>${v}</td></tr>` : '';
