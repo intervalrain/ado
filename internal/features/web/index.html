@@ -158,7 +158,7 @@ details.epic>summary::-webkit-details-marker{display:none}
 details.epic>summary .car{color:var(--ink-3);font-size:11px;transition:transform .15s}
 details.epic[open]>summary .car{transform:rotate(90deg)}
 details.epic .et{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-details.epic .et small{font:12px var(--mono);color:var(--ink-3);font-weight:500;margin-left:8px}
+details.epic .et small{font:12px var(--mono);white-space:nowrap;color:var(--ink-3);font-weight:500;margin-left:8px}
 .eprog{font-size:12px;color:var(--ink-2)}
 .eprog b{font:600 12px var(--mono);color:var(--ink)}
 .ebody{border-top:1px solid var(--line)}
@@ -200,7 +200,8 @@ select.sel{background:var(--panel);border:1px solid var(--line-2);border-radius:
 .rv i.ok{color:var(--s-done)}.rv i.wait{color:var(--t-epic)}.rv i.no{color:var(--s-over)}
 
 /* ── dependency tree ── */
-.dep{border:0;background:none;color:var(--ink-3);cursor:pointer;padding:0 4px;font-size:13px}.dep:hover{color:var(--accent)}
+a.dl{color:var(--ink-3);text-decoration:none;border-bottom:1px dotted currentColor;cursor:pointer}a.dl:hover{color:var(--accent)}
+.gt-left .id{flex:none;font-size:11.5px}
 .ty.PR{color:var(--s-active)}.ty.Wiki{color:var(--s-doc)}
 .k-new{--k:var(--s-new)}.k-active{--k:var(--s-active)}.k-resolved{--k:var(--s-resolved)}.k-done{--k:var(--s-done)}
 .k-gone{--k:var(--s-gone)}.k-doc{--k:var(--s-doc)}.k-missing{--k:var(--s-over)}
@@ -437,9 +438,9 @@ function itemRow(i) {
   const anc = ancestors(i).map(a => a.title).join(' › ');
   const od = overdueDays(i);
   const canRem = !isClosed(i) && TYPE_RANK[i.type] === 3;
-  return `<tr class="row"><td class="id">${link(i, '#' + i.id)}</td><td>${tyBadge(i)}</td>
+  return `<tr class="row"><td class="id">${depId('#' + i.id)}</td><td>${tyBadge(i)}</td>
     <td><span class="ttl">${link(i, esc(i.title))}</span>${anc ? `<span class="crumb" title="${esc(anc)}">${esc(anc)}</span>` : ''}</td>
-    <td class="itn">${esc(itName(i.iteration))}</td><td>${stateCtl(i)}${depBtn('#' + i.id)}</td>
+    <td class="itn">${esc(itName(i.iteration))}</td><td>${stateCtl(i)}</td>
     <td class="r">${canRem ? `<input class="rem" type="number" min="0" step="0.5" data-rem="${i.id}" value="${i.remaining || ''}" placeholder="–" aria-label="#${i.id} 剩餘工時">` : '<span class="muted num">–</span>'}</td>
     <td class="r num">${i.estimate ? hrs(i.estimate) : '<span class="muted">–</span>'}</td>
     <td>${od ? `<span class="late">逾期 ${od}d</span>` : isClosed(i) && i.closed ? `<span class="muted num" style="font-size:12px">${i.closed.slice(5)}</span>` : ''}</td></tr>`;
@@ -538,7 +539,7 @@ function viewGantt() {
     else if (!sp.sum && !isClosed(i) && i.remaining) lab = hrs(i.remaining) + 'h';
     if (lab && labAt != null) bars += `<div class="glab ${labCls}" style="left:${labAt}px">${lab}</div>`;
     return `<div class="gt-row"><div class="gt-left ${hasKids ? 'parent' : ''} ${mine ? '' : 'notmine'}" style="width:${LEFT}px;padding-left:${8 + depth * 16}px">
-      <span class="tw" ${hasKids ? `data-tw="${i.id}"` : ''}>${hasKids ? (S.gCollapsed.has(i.id) ? '▸' : '▾') : ''}</span>${tyBadge(i)}
+      <span class="tw" ${hasKids ? `data-tw="${i.id}"` : ''}>${hasKids ? (S.gCollapsed.has(i.id) ? '▸' : '▾') : ''}</span>${tyBadge(i)}<span class="id">${depId('#' + i.id)}</span>
       <span class="t" title="${esc(i.title)}">${link(i, esc(i.title))}</span>${mine ? stateCtl(i) : `<span class="muted" style="font-size:12px;flex:none">${esc(i.state)}</span>`}</div>
       <div class="gt-track" style="width:${W}px;${trackBg}">${bars}</div></div>`;
   }).join('');
@@ -592,14 +593,14 @@ function viewEpics() {
     }
     h += `<details class="panel epic" data-epic="${e.id}" ${isOpen ? 'open' : ''}><summary>
       <span class="car">▶</span>${tyBadge(e)}
-      <span class="et" title="${esc(e.title)}">${link(e, esc(e.title))}<small>#${e.id}${e.mine ? '' : ' · ' + esc(e.assignee || '未指派')}</small></span>
+      <span class="et" title="${esc(e.title)}">${link(e, esc(e.title))}<small>${depId('#' + e.id)}${e.mine ? '' : ' · ' + esc(e.assignee || '未指派')}</small></span>
       <span><div class="eprog">未結 <b>${m.open}</b> / ${m.total}　我的 <b>${m.mineOpen}</b>　已結 <b>${pct}%</b></div>
         <div class="meter" data-tip="已結 ${m.closed}｜待驗收 ${m.cnt.resolved}｜進行中 ${m.cnt.active}｜未開始 ${m.cnt.new}">${
           [['done', m.closed], ['resolved', m.cnt.resolved], ['active', m.cnt.active], ['new', m.cnt.new]].map(([c, n]) => n ? `<i class="c-${c}" style="flex:${n}"></i>` : '').join('')}</div></span>
-      <span style="white-space:nowrap">${stateCtl(e)}${depBtn('#' + e.id)}</span></summary>
+      ${stateCtl(e)}</summary>
       <div class="ebody">${m.rows.length ? m.rows.map(({i, depth}) => {
         const path = isClosed(i) || (S.eMine && !i.mine);
-        return `<div class="erow ${path ? 'path' : ''}"><div class="l" style="padding-left:${depth * 20}px">${tyBadge(i)}<span class="id">${link(i, '#' + i.id)}</span><span class="t" title="${esc(i.title)}">${link(i, esc(i.title))}</span></div>
+        return `<div class="erow ${path ? 'path' : ''}"><div class="l" style="padding-left:${depth * 20}px">${tyBadge(i)}<span class="id">${depId('#' + i.id)}</span><span class="t" title="${esc(i.title)}">${link(i, esc(i.title))}</span></div>
           <span class="who ${i.mine ? 'me' : ''}">${esc(i.assignee || '未指派')}</span><span class="itn">${esc(itName(i.iteration))}${overdueDays(i) ? ` <span class="late">⚠${overdueDays(i)}d</span>` : ''}</span>
           <span>${stateCtl(i)}</span></div>`;
       }).join('') : `<div class="allclear">✓ ${S.eMine ? '沒有指派給我的未結子單' : '所有子單都已 Closed'}${m.total ? '' : '（這個 Epic 底下沒有子單）'}</div>`}</div></details>`;
@@ -704,7 +705,7 @@ function viewBurndown() {
 
   const rows = bd.items.map(i => {
     const tags = (i.added > bd.start ? `<span class="tag add">+ ${i.added.slice(5)} 加入</span> ` : '') + (i.left ? `<span class="tag out">${i.left.slice(5)} 移出</span>` : '');
-    return `<tr class="row"><td class="id">${link(i, '#' + i.id)}</td><td>${tyBadge(i)}</td><td><span class="ttl">${link(i, esc(i.title))}</span></td>
+    return `<tr class="row"><td class="id">${depId('#' + i.id)}</td><td>${tyBadge(i)}</td><td><span class="ttl">${link(i, esc(i.title))}</span></td>
       <td>${esc(i.state)}</td><td class="r num">${!isClosed(i) && isLeafType(i.type) ? (i.remaining ? hrs(i.remaining) : '<span class="muted">–</span>') : '<span class="muted">–</span>'}</td>
       <td class="num" style="font-size:12px;white-space:nowrap">${i.closed ? i.closed.slice(5) : ''}</td><td>${tags}</td></tr>`;
   }).join('');
@@ -731,7 +732,7 @@ function viewPulls() {
   const row = r => {
     const [label, color] = PR_STATUS[r.status], age = Math.max(0, S.today - D(r.created));
     const a = text => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${text}</a>`;
-    return `<tr class="row"><td class="id" style="white-space:nowrap">${a('!' + r.id)}${depBtn('!' + r.id)}</td>
+    return `<tr class="row"><td class="id">${depId('!' + r.id)}</td>
       <td><span class="ttl">${a(esc(r.title))}</span><span class="crumb" title="${esc(r.source + ' → ' + r.target)}">${esc(r.source)} → ${esc(r.target)}</span></td>
       <td class="itn">${esc(r.repo)}</td><td style="white-space:nowrap">${esc(r.author)}</td>
       <td><span class="pst"><i class="sw c-${color}"></i>${label}</span></td>
@@ -753,21 +754,26 @@ function viewPulls() {
 /* ── view: dependency tree ──
    An arrow runs from what must finish first to what waits for it, so blockers are
    always left of the item they block. */
-const DEP_EVERY = 20000;
+const DEP_EVERY = 60000;
 const DEP_CAT = [['new', '未開始'], ['active', '進行中'], ['resolved', '待驗收 / PR 已核准'], ['done', '已結 / 已合併'], ['gone', '已移除 / 已放棄'], ['doc', '文件（無狀態）'], ['missing', '無法讀取或已刪除']];
 const DEP_KIND = {predecessor: '前置項目（Predecessor）', child: '子項目', pr: 'Pull Request', wiki: '規格文件'};
-const depBtn = key => `<button class="dep" data-droot="${esc(key)}" title="看相依關係" aria-label="${esc(key)} 的相依關係">⇄</button>`;
+// An item's number opens its dependency tree here; its title opens it in Azure DevOps.
+const depId = key => `<a href="#deps" class="dl" data-droot="${esc(key)}" title="看 ${esc(key)} 的相依關係">${esc(key)}</a>`;
 const depOpen = n => ['new', 'active', 'resolved', 'missing'].includes(n.cat);       // still holds others up
 const depState = n => n.cat === 'missing' ? '無法讀取或已刪除' : n.cat === 'doc' ? '–' : n.state === 'completed' ? '已合併' : n.state === 'abandoned' ? '已放棄' :
   n.key[0] === '!' ? PR_STATUS[n.state]?.[0] || n.state : n.state;
 const depIdent = n => n.type === 'Wiki' ? '¶' + (n.id || '') : n.key;
 const depBadge = n => n.type === 'Wiki' ? '<span class="ty Wiki">WIKI</span>' : n.type === 'Pull Request' ? '<span class="ty PR">PR</span>' :
   n.type === 'Wiki PR' ? '<span class="ty Wiki">W-PR</span>' : n.type ? tyBadge(n) : '<span class="ty">?</span>';
-let depBusy = '';
+let depBusy = '', depLast = 0;                                    // the poll counts from the last read, whoever asked
+async function refreshDeps() {                                  // the button: the poll's read, now
+  const btn = $('#dRefresh'); btn?.classList.add('spin');
+  try { await loadDeps(); } finally { $('#dRefresh')?.classList.remove('spin'); }
+}
 async function loadDeps() {
   const root = S.dRoot;
   if (!root || depBusy === root) return;                         // one request per root at a time
-  depBusy = root;
+  depBusy = root; depLast = Date.now();
   let dep = S.dep, err = '';
   try { dep = await call('/api/deps?root=' + encodeURIComponent(root)); } catch (e) { err = e.message; }
   if (depBusy === root) depBusy = '';
@@ -789,7 +795,7 @@ function setDepRoot(key, back) {
   S.tab = 'deps'; localStorage.setItem('ado.tab', S.tab);
   render(true); loadDeps();
 }
-setInterval(() => { if (S.tab === 'deps' && !document.hidden) loadDeps(); }, DEP_EVERY);
+setInterval(() => { if (S.tab === 'deps' && !document.hidden && Date.now() - depLast >= DEP_EVERY) loadDeps(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (S.tab === 'deps' && !document.hidden) loadDeps(); });
 
 // One side of the tree. An item is expanded where it is met first; elsewhere it
@@ -884,10 +890,11 @@ function viewDeps() {
   return `<div class="bar-row"><button class="btn" id="dBack" ${S.dHist.length ? '' : 'disabled'}>← 上一個</button>
       <input class="search" id="dRoot" placeholder="#work item 或 !PR，按 Enter" value="${esc(S.dRoot)}" aria-label="根項目">
       <label class="chk"><input type="checkbox" id="dOpen" ${S.dOpen ? 'checked' : ''}>隱藏已結束的項目（連同其分支）</label>
-      <span class="sp"></span><span id="dstamp" class="muted" style="font-size:12.5px"></span></div>
+      <span class="sp"></span><span id="dstamp" class="muted" style="font-size:12.5px"></span>
+      <button class="btn" id="dRefresh" ${S.dRoot ? '' : 'disabled'} title="立即從 Azure DevOps 重新讀取這棵樹">↻ 立即更新</button></div>
     <div class="legend" style="margin-bottom:8px">${DEP_CAT.map(([c, t]) => `<span><i class="sw k-${c}"></i>${t}</span>`).join('')}</div>
     <div class="legend" style="margin-bottom:12px"><span>箭頭：先完成 → 等待中</span>${line('open', '還在擋')}${line('', '已不擋')}${line('', DEP_KIND.predecessor)}${line('child', DEP_KIND.child)}${line('pr', 'PR / 規格文件')}<span>◎ 以此為根</span></div>
-    <div id="dbox">${S.dRoot ? '' : '<div class="panel empty">輸入 work item 或 PR 編號，或在其他分頁按 ⇄</div>'}</div>`;
+    <div id="dbox">${S.dRoot ? '' : '<div class="panel empty">輸入 work item 或 PR 編號，或在其他分頁點項目編號</div>'}</div>`;
 }
 
 /* ── render & events ── */
@@ -937,12 +944,13 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.tar
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.dataset.rem) e.target.blur(); else if (e.target.id === 'dRoot') setDepRoot(e.target.value); });
 document.addEventListener('click', e => {
   if (e.target.closest('.st')) { if (e.target.closest('summary')) e.preventDefault(); return; }   // a state pill never toggles its epic
-  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],[data-droot],[data-dfold],#dBack,#gFold,#gToday,#reload,#theme');
+  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],[data-droot],[data-dfold],#dBack,#dRefresh,#gFold,#gToday,#reload,#theme');
   if (!t) return;
   if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); if (S.tab === 'deps') loadDeps(); }
   else if (t.dataset.droot) { e.preventDefault(); setDepRoot(t.dataset.droot); }      // inside a <summary> it must not toggle the epic
   else if (t.dataset.dfold) { const k = t.dataset.dfold; S.dFold.has(k) ? S.dFold.delete(k) : S.dFold.add(k); drawDeps(); }
   else if (t.id === 'dBack') setDepRoot(S.dHist.pop(), true);
+  else if (t.id === 'dRefresh') refreshDeps();
   else if (t.dataset.type) { S.types.has(t.dataset.type) ? S.types.delete(t.dataset.type) : S.types.add(t.dataset.type); render(); }
   else if (t.dataset.grp) { const k = t.dataset.grp; S.collapsedGrp.has(k) ? S.collapsedGrp.delete(k) : S.collapsedGrp.add(k); render(); }
   else if (t.dataset.pgrp) { const k = t.dataset.pgrp; S.pGrp.has(k) ? S.pGrp.delete(k) : S.pGrp.add(k); render(); }
