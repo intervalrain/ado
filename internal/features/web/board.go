@@ -1,5 +1,6 @@
 // Package web serves a local, single-user dashboard of the caller's work items:
-// progress, a gantt chart, the open descendants of each epic, and inline edits.
+// progress, a gantt chart, the open descendants of each epic, a burndown, my pull
+// requests, and inline edits.
 package web
 
 import (
@@ -19,6 +20,7 @@ type Source interface {
 	ListTypeStates(workItemType string) ([]api.TypeState, error)
 	UpdateWorkItemFields(id int, ops []api.PatchOp) error
 	HistorySource
+	PullSource
 }
 
 const (

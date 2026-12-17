@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,6 +26,9 @@ type fakeSrc struct {
 	nodes   []api.IterationNode
 	patches [][]api.PatchOp
 	failOn  func(ops []api.PatchOp) error
+
+	created, reviewing []api.PullRequest
+	prErr              error
 }
 
 func raw(id int, typ, state, who string, parent int) api.RawItem {
@@ -90,6 +94,11 @@ func (f *fakeSrc) SprintItemIDs(string) ([]int, error) {
 func (f *fakeSrc) ItemRevisions(id int) ([]api.RawItem, error) { return f.revs[id], nil }
 func (f *fakeSrc) ListTypeStates(string) ([]api.TypeState, error) {
 	return []api.TypeState{{Name: "New", Category: "Proposed"}}, nil
+}
+func (f *fakeSrc) ListMyCreatedPullRequests() ([]api.PullRequest, error) { return f.created, f.prErr }
+func (f *fakeSrc) ListMyReviewPullRequests() ([]api.PullRequest, error)  { return f.reviewing, nil }
+func (f *fakeSrc) PRWebURL(repo string, id int) string {
+	return fmt.Sprintf("https://x/_git/%s/pullrequest/%d", repo, id)
 }
 func (f *fakeSrc) UpdateWorkItemFields(id int, ops []api.PatchOp) error {
 	f.patches = append(f.patches, ops)

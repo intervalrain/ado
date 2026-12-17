@@ -191,6 +191,14 @@ select.sel{background:var(--panel);border:1px solid var(--line-2);border-radius:
 .tag{font:600 10.5px var(--mono);padding:1px 6px;border-radius:3px;border:1px solid currentColor;white-space:nowrap}
 .tag.add{color:var(--s-active)}.tag.out{color:var(--ink-3)}
 
+/* ── pull requests ── */
+.pst{font-size:12.5px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.pst .sw{border-radius:50%;width:8px;height:8px}
+.rv{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-2);white-space:nowrap;margin-right:10px}
+.rv.req{color:var(--ink);font-weight:650}
+.rv i{font:700 12px var(--mono);color:var(--ink-3)}
+.rv i.ok{color:var(--s-done)}.rv i.wait{color:var(--t-epic)}.rv i.no{color:var(--s-over)}
+
 /* ── tooltip / toast / loading ── */
 #tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 11px;font-size:12px;max-width:380px;display:none;box-shadow:var(--shadow)}
 #tip b{display:block;font-size:12.5px;margin-bottom:4px}
@@ -214,6 +222,7 @@ select.sel{background:var(--panel);border:1px solid var(--line-2);border-radius:
     <button role="tab" data-tab="gantt">甘特圖</button>
     <button role="tab" data-tab="epics">Epic 未結<span class="cnt" id="c-epics"></span></button>
     <button role="tab" data-tab="burn">燃盡圖</button>
+    <button role="tab" data-tab="pulls">Pull Requests<span class="cnt" id="c-pulls"></span></button>
   </nav>
   <div class="sp"></div>
   <div class="meta">
@@ -245,6 +254,7 @@ const S = {
   q: '', types: new Set(), collapsedGrp: new Set(['done']),
   gRange: localStorage.getItem('ado.gRange') || '6w', gClosed: false, gCollapsed: new Set(),
   eMine: false,
+  pulls: null, pGrp: new Set(),
   bd: new Map(), bIter: localStorage.getItem('ado.bIter') || '', bMode: localStorage.getItem('ado.bMode') || 'hours',
 };
 
@@ -276,6 +286,7 @@ async function load() {
   try {
     S.board = await call('/api/board');
     S.bd.clear();
+    loadPulls();
     index();
     $('#who').textContent = S.board.me || '我的工作';
     document.title = (S.board.me || 'ado') + ' · 工作面板';
@@ -674,6 +685,41 @@ function viewBurndown() {
 }
 const isLeafType = t => t === 'Task' || t === 'Bug' || t === 'Issue';
 
+/* ── view: pull requests ── */
+const PR_STATUS = {draft: ['草稿', 'new'], conflicts: ['有衝突', 'over'], rejected: ['已拒絕', 'over'],
+  waiting: ['等作者修改', 'resolved'], pending: ['審查中', 'active'], approved: ['已核准', 'done']};
+const voteMark = v => v === 10 ? ['✓', 'ok', '核准'] : v === 5 ? ['✓', 'ok', '核准（有建議）'] : v === -5 ? ['⏳', 'wait', '等作者修改'] : v === -10 ? ['✗', 'no', '拒絕'] : ['○', '', '未投票'];
+function loadPulls() {
+  const p = S.pulls = {loading: true};
+  const done = v => { if (S.pulls === p) { S.pulls = v; render(); } };      // a newer reload wins
+  call('/api/pulls').then(list => done({list}), e => done({error: e.message}));
+}
+function viewPulls() {
+  const p = S.pulls;
+  if (p.loading) return `<div class="panel loading">LOADING PULL REQUESTS</div>`;
+  if (p.error) return `<div class="panel empty">讀取失敗：${esc(p.error)}</div>`;
+  const row = r => {
+    const [label, color] = PR_STATUS[r.status], age = Math.max(0, S.today - D(r.created));
+    const a = text => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${text}</a>`;
+    return `<tr class="row"><td class="id">${a('!' + r.id)}</td>
+      <td><span class="ttl">${a(esc(r.title))}</span><span class="crumb" title="${esc(r.source + ' → ' + r.target)}">${esc(r.source)} → ${esc(r.target)}</span></td>
+      <td class="itn">${esc(r.repo)}</td><td style="white-space:nowrap">${esc(r.author)}</td>
+      <td><span class="pst"><i class="sw c-${color}"></i>${label}</span></td>
+      <td>${r.reviewers.map(v => { const [m, c, t] = voteMark(v.vote); return `<span class="rv ${v.required ? 'req' : ''}" data-tip="${esc(v.name)}｜${v.required ? '必要' : '選用'}｜${t}"><i class="${c}">${m}</i>${esc(v.name)}</span>`; }).join('') || '<span class="muted">–</span>'}</td>
+      <td class="r num" title="${r.created} 開啟">${age}d</td></tr>`;
+  };
+  const rows = [['todo', '待我審查'], ['mine', '我開的'], ['other', '其他我是審查者的（已投票或草稿）']].map(([k, label]) => {
+    const g = p.list.filter(r => r.group === k), shut = S.pGrp.has(k);
+    if (!g.length) return '';
+    return `<tr class="grp" data-pgrp="${k}"><td colspan="7">${shut ? '▸' : '▾'} ${label}<span class="cnt">${g.length}</span></td></tr>` + (shut ? '' : g.map(row).join(''));
+  }).join('');
+  return `<div class="bar-row"><h2>進行中的 Pull Requests</h2><span class="sp"></span>
+      <span class="muted" style="font-size:12.5px">粗體 = 必要審查者　✓ 核准　⏳ 等作者修改　✗ 拒絕　○ 未投票</span></div>
+    <div class="panel" style="overflow-x:auto"><table class="items"><thead><tr><th>ID</th><th>標題</th><th>Repo</th><th>作者</th><th>狀態</th><th>審查者</th><th class="r">已開</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="7" class="empty">沒有我開的、或要我審查的 PR</td></tr>`}</tbody></table></div>
+  <p class="muted" style="font-size:12px;margin:10px 2px">「已核准」只看投票，不含 build 等 branch policy。</p>`;
+}
+
 /* ── render & events ── */
 function render(resetScroll) {
   if (!S.board) return;
@@ -681,8 +727,9 @@ function render(resetScroll) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
   $('#c-progress').textContent = S.board.items.filter(i => i.mine && !isClosed(i)).length;
   $('#c-epics').textContent = S.board.epics.length;
+  $('#c-pulls').textContent = S.pulls.list ? S.pulls.list.filter(r => r.group === 'todo').length : '';
   const focus = document.activeElement && document.activeElement.id === 'q' ? document.activeElement.selectionStart : null;
-  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : S.tab === 'burn' ? viewBurndown() : viewProgress();
+  $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : S.tab === 'burn' ? viewBurndown() : S.tab === 'pulls' ? viewPulls() : viewProgress();
   if (focus != null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
   const g2 = $('#gt');
   if (g2) { if (keep) { g2.scrollLeft = keep[0]; g2.scrollTop = keep[1]; } else scrollToday(); }
@@ -718,11 +765,12 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.tar
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.rem) e.target.blur(); });
 document.addEventListener('click', e => {
   if (e.target.closest('.st')) { if (e.target.closest('summary')) e.preventDefault(); return; }   // a state pill never toggles its epic
-  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-range],[data-bmode],[data-tw],#gFold,#gToday,#reload,#theme');
+  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],#gFold,#gToday,#reload,#theme');
   if (!t) return;
   if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); }
   else if (t.dataset.type) { S.types.has(t.dataset.type) ? S.types.delete(t.dataset.type) : S.types.add(t.dataset.type); render(); }
   else if (t.dataset.grp) { const k = t.dataset.grp; S.collapsedGrp.has(k) ? S.collapsedGrp.delete(k) : S.collapsedGrp.add(k); render(); }
+  else if (t.dataset.pgrp) { const k = t.dataset.pgrp; S.pGrp.has(k) ? S.pGrp.delete(k) : S.pGrp.add(k); render(); }
   else if (t.dataset.bmode) { S.bMode = t.dataset.bmode; localStorage.setItem('ado.bMode', S.bMode); render(); }
   else if (t.dataset.range) { S.gRange = t.dataset.range; localStorage.setItem('ado.gRange', S.gRange); render(true); }
   else if (t.dataset.tw) { const id = +t.dataset.tw; S.gCollapsed.has(id) ? S.gCollapsed.delete(id) : S.gCollapsed.add(id); render(); }

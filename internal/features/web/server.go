@@ -87,6 +87,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, bd)
 		}
 
+	case r.URL.Path == "/api/pulls" && r.Method == http.MethodGet:
+		prs, err := BuildPulls(s.src)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, adoMessage(err))
+			return
+		}
+		writeJSON(w, http.StatusOK, prs)
+
 	case strings.HasPrefix(r.URL.Path, "/api/items/") && r.Method == http.MethodPost:
 		id, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/items/"))
 		if err != nil || id <= 0 {
