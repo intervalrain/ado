@@ -226,6 +226,19 @@ a.dl{color:var(--ink-3);text-decoration:none;border-bottom:1px dotted currentCol
 .dn .again{font:600 10.5px var(--mono);color:var(--ink-3);flex:none;padding-left:4px}.dn .again.cyc{color:var(--s-over)}
 .dn button{flex:none;border:0;background:none;cursor:pointer;color:var(--ink-3);padding:0 5px;height:100%;font:600 13px var(--mono)}
 .dn button:hover{color:var(--accent)}
+.dtabs{display:flex;align-items:flex-end;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--line-2);overflow-x:auto}
+.dt{display:flex;align-items:center;gap:2px;max-width:240px;min-width:90px;height:32px;padding:0 4px 0 12px;border:1px solid transparent;border-bottom:0;
+  border-radius:8px 8px 0 0;color:var(--ink-2);cursor:pointer;font-size:12.5px;font-weight:600;user-select:none;margin-bottom:-1px}
+.dt:hover{background:var(--wk);color:var(--ink)}
+.dt[aria-selected=true]{background:var(--panel);border-color:var(--line-2);color:var(--ink);box-shadow:inset 0 3px 0 var(--accent)}
+.dt.drag{opacity:.4}.dt.over-l{box-shadow:inset 3px 0 0 var(--accent)}.dt.over-r{box-shadow:inset -3px 0 0 var(--accent)}
+.dt .dt-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt .dt-n i{font:600 11.5px var(--mono);font-style:normal;color:var(--ink-3);margin-right:5px}
+.dt input{flex:1;min-width:0;font:inherit;border:1px solid var(--accent);border-radius:4px;padding:1px 4px;background:var(--panel);color:var(--ink)}
+.dt-x{flex:none;border:0;background:none;cursor:pointer;color:var(--ink-3);width:20px;height:20px;border-radius:4px;font-size:14px;line-height:1;visibility:hidden}
+.dt:hover .dt-x,.dt[aria-selected=true] .dt-x{visibility:visible}
+.dt-x:hover{background:var(--line);color:var(--ink)}
+.dt-add{flex:none;border:0;background:none;cursor:pointer;color:var(--ink-3);height:32px;padding:0 10px;font-size:16px}.dt-add:hover{color:var(--accent)}
 
 /* ── tooltip / toast / loading ── */
 #tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 11px;font-size:12px;max-width:380px;display:none;box-shadow:var(--shadow)}
@@ -284,7 +297,7 @@ const S = {
   gRange: localStorage.getItem('ado.gRange') || '6w', gClosed: false, gCollapsed: new Set(),
   eMine: false,
   pulls: null, pGrp: new Set(),
-  dRoot: localStorage.getItem('ado.dRoot') || '', dHist: [], dep: null, dErr: '', dAt: null, dFold: new Set(), dOpen: localStorage.getItem('ado.dOpen') === '1',
+  dTabs: [], dCur: 0, dOpen: localStorage.getItem('ado.dOpen') === '1',
   bd: new Map(), bIter: localStorage.getItem('ado.bIter') || '', bMode: localStorage.getItem('ado.bMode') || 'hours',
 };
 
@@ -758,44 +771,126 @@ const DEP_EVERY = 60000;
 const DEP_CAT = [['new', '未開始'], ['active', '進行中'], ['resolved', '待驗收 / PR 已核准'], ['done', '已結 / 已合併'], ['gone', '已移除 / 已放棄'], ['doc', '文件（無狀態）'], ['missing', '無法讀取或已刪除']];
 const DEP_KIND = {predecessor: '前置項目（Predecessor）', child: '子項目', pr: 'Pull Request', wiki: '規格文件'};
 // An item's number opens its dependency tree here; its title opens it in Azure DevOps.
-const depId = key => `<a href="#deps" class="dl" data-droot="${esc(key)}" title="看 ${esc(key)} 的相依關係">${esc(key)}</a>`;
+const depId = key => `<a href="#deps" class="dl" data-dopen="${esc(key)}" title="看 ${esc(key)} 的相依關係">${esc(key)}</a>`;
 const depOpen = n => ['new', 'active', 'resolved', 'missing'].includes(n.cat);       // still holds others up
 const depState = n => n.cat === 'missing' ? '無法讀取或已刪除' : n.cat === 'doc' ? '–' : n.state === 'completed' ? '已合併' : n.state === 'abandoned' ? '已放棄' :
   n.key[0] === '!' ? PR_STATUS[n.state]?.[0] || n.state : n.state;
 const depIdent = n => n.type === 'Wiki' ? '¶' + (n.id || '') : n.key;
 const depBadge = n => n.type === 'Wiki' ? '<span class="ty Wiki">WIKI</span>' : n.type === 'Pull Request' ? '<span class="ty PR">PR</span>' :
   n.type === 'Wiki PR' ? '<span class="ty Wiki">W-PR</span>' : n.type ? tyBadge(n) : '<span class="ty">?</span>';
-let depBusy = '', depLast = 0;                                    // the poll counts from the last read, whoever asked
+
+/* Tabs: each holds one tree, its own back history, folds and last read. Only the
+   open tab polls; the others keep their tree and catch up when they are opened. */
+let dSeq = 0;
+const dTabNew = (root = '', name = '', title = '') =>
+  ({id: ++dSeq, root, name, title, hist: [], dep: null, err: '', at: null, fold: new Set(), busy: '', last: 0, scroll: null});
+const DT = () => S.dTabs.find(t => t.id === S.dCur) || S.dTabs[0];
+const dTabAuto = t => t.root ? `${t.root} ${t.title}`.trim() : '新分頁';
+function dTabsSave() {
+  localStorage.setItem('ado.dTabs', JSON.stringify(S.dTabs.map(({root, name, title}) => ({root, name, title}))));
+  localStorage.setItem('ado.dTab', String(S.dTabs.indexOf(DT())));
+}
+(function dTabsLoad() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('ado.dTabs') || '[]'); } catch { saved = []; }
+  if (!Array.isArray(saved) || !saved.length) saved = [{root: localStorage.getItem('ado.dRoot') || ''}];   // before tabs: one root
+  S.dTabs = saved.map(t => dTabNew(t.root || '', t.name || '', t.title || ''));
+  S.dCur = (S.dTabs[+localStorage.getItem('ado.dTab')] || S.dTabs[0]).id;
+})();
+function dTabsHtml() {
+  return `<div class="dtabs" id="dtabs" role="tablist" aria-label="相依關係分頁">${S.dTabs.map(t => {
+    const auto = dTabAuto(t), label = t.name ? esc(t.name) : t.root ? `<i>${esc(t.root)}</i>${esc(t.title)}` : '新分頁';
+    return `<div class="dt" role="tab" draggable="true" aria-selected="${t.id === S.dCur}" data-dtab="${t.id}" title="${esc(t.name ? t.name + ' — ' + auto : auto)}（雙擊重新命名）">
+      <span class="dt-n">${label}</span><button class="dt-x" data-dclose="${t.id}" title="關閉分頁" aria-label="關閉分頁">×</button></div>`;
+  }).join('')}<button class="dt-add" id="dAdd" title="新分頁" aria-label="新分頁">＋</button></div>`;
+}
+function drawDTabs() {                                             // the strip alone; never under a rename in progress
+  const el = $('#dtabs'); if (el && !el.querySelector('input')) el.outerHTML = dTabsHtml();
+}
+function dKeepScroll() {
+  const t = DT(), dp = $('#dp'); if (dp) t.scroll = [dp.scrollLeft - dp.dataset.x, dp.scrollTop - dp.dataset.y];
+}
+function dTabGo(id) {
+  if (S.tab === 'deps') dKeepScroll();
+  S.dCur = id; S.tab = 'deps'; localStorage.setItem('ado.tab', S.tab); dTabsSave();
+  render(true);
+  const t = DT(); if (!t.dep || Date.now() - t.last >= DEP_EVERY) loadDeps(t);
+}
+function dTabAdd(root = '', after) {
+  const t = dTabNew(root), i = after ? S.dTabs.indexOf(DT()) + 1 : S.dTabs.length;
+  S.dTabs.splice(i, 0, t); dTabGo(t.id);
+  if (!root) $('#dRoot')?.focus();
+}
+function dTabClose(id) {
+  const i = S.dTabs.findIndex(t => t.id === id); if (i < 0) return;
+  S.dTabs.splice(i, 1);
+  if (!S.dTabs.length) S.dTabs.push(dTabNew());                   // there is always a tab to type a root into
+  if (id === S.dCur) dTabGo((S.dTabs[i] || S.dTabs[i - 1]).id); else { dTabsSave(); drawDTabs(); }
+}
+function dTabRename(id) {                                        // by id: the click before a double-click may have redrawn the strip
+  const t = S.dTabs.find(x => x.id === id), el = $(`#dtabs [data-dtab="${id}"]`); if (!t || !el) return;
+  const n = el.querySelector('.dt-n'), input = document.createElement('input');
+  input.value = t.name || dTabAuto(t); input.setAttribute('aria-label', '分頁名稱');
+  n.replaceWith(input); input.focus(); input.select();
+  let done = false;
+  const end = keep => {                                            // an empty name, or the automatic one, goes back to automatic
+    if (done) return; done = true;
+    if (keep) { const v = input.value.trim(); t.name = v === dTabAuto(t) ? '' : v; dTabsSave(); }
+    input.remove(); drawDTabs();
+  };
+  input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
+  input.addEventListener('blur', () => end(true));
+  input.addEventListener('click', e => e.stopPropagation());
+}
+const depKey = key => {
+  key = String(key || '').trim(); if (/^\d+$/.test(key)) key = '#' + key;
+  if (/^[#!]\d+$/.test(key)) return key;
+  toast('請輸入 work item（#123）或 PR（!123）', true); return '';
+};
+// An item number from elsewhere: its tab if one already shows it, else this tab
+// when it is still empty, else a new tab; `fresh` always opens a new one.
+function openDepTab(key, fresh) {
+  key = depKey(key); if (!key) return;
+  const has = !fresh && S.dTabs.find(t => t.root === key);
+  if (has) return dTabGo(has.id);
+  if (!fresh && !DT().root) return setDepRoot(key);
+  dTabAdd(key, true);
+}
+
 async function refreshDeps() {                                  // the button: the poll's read, now
   const btn = $('#dRefresh'); btn?.classList.add('spin');
   try { await loadDeps(); } finally { $('#dRefresh')?.classList.remove('spin'); }
 }
-async function loadDeps() {
-  const root = S.dRoot;
-  if (!root || depBusy === root) return;                         // one request per root at a time
-  depBusy = root; depLast = Date.now();
-  let dep = S.dep, err = '';
+async function loadDeps(t = DT()) {
+  const root = t.root;
+  if (!root || t.busy === root) return;                          // one request per root at a time
+  t.busy = root; t.last = Date.now();                            // the poll counts from the last read, whoever asked
+  let dep = t.dep, err = '';
   try { dep = await call('/api/deps?root=' + encodeURIComponent(root)); } catch (e) { err = e.message; }
-  if (depBusy === root) depBusy = '';
-  if (S.dRoot !== root) return;                                  // another root was picked meanwhile
-  const same = !err && S.dep && JSON.stringify(dep) === JSON.stringify(S.dep);
-  S.dErr = err;
-  if (!err) { S.dep = dep; S.dAt = new Date(); }
-  if (S.tab !== 'deps') return;
+  if (t.busy === root) t.busy = '';
+  if (t.root !== root || !S.dTabs.includes(t)) return;            // another root was picked, or the tab closed, meanwhile
+  const same = !err && t.dep && JSON.stringify(dep) === JSON.stringify(t.dep);
+  t.err = err;
+  if (!err) {
+    t.dep = dep; t.at = new Date();
+    const title = dep.nodes.find(n => n.key === dep.root)?.title || '';
+    if (title !== t.title) { t.title = title; dTabsSave(); drawDTabs(); }
+  }
+  if (S.tab !== 'deps' || t !== DT()) return;
   if (same && $('#dp')) depStamp(); else drawDeps();
 }
-function setDepRoot(key, back) {
-  key = key.trim(); if (/^\d+$/.test(key)) key = '#' + key;
-  if (!/^[#!]\d+$/.test(key)) { toast('請輸入 work item（#123）或 PR（!123）', true); return; }
-  if (key !== S.dRoot) {
-    if (S.dRoot && !back) S.dHist.push(S.dRoot);
-    S.dRoot = key; S.dep = null; S.dErr = ''; S.dFold.clear();
-    localStorage.setItem('ado.dRoot', key);
+function setDepRoot(key, back) {                                 // this tab, with its back history
+  key = depKey(key); if (!key) return;
+  const t = DT();
+  if (key !== t.root) {
+    if (t.root && !back) t.hist.push(t.root);
+    Object.assign(t, {root: key, title: '', dep: null, err: '', at: null, scroll: null}); t.fold.clear();
+    dTabsSave();
   }
   S.tab = 'deps'; localStorage.setItem('ado.tab', S.tab);
-  render(true); loadDeps();
+  render(true); loadDeps(t);
 }
-setInterval(() => { if (S.tab === 'deps' && !document.hidden && Date.now() - depLast >= DEP_EVERY) loadDeps(); }, 1000);
+setInterval(() => { if (S.tab === 'deps' && !document.hidden && Date.now() - DT().last >= DEP_EVERY) loadDeps(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (S.tab === 'deps' && !document.hidden) loadDeps(); });
 
 // One side of the tree. An item is expanded where it is met first; elsewhere it
@@ -808,11 +903,11 @@ function depSide(dir, byKey, next) {
     o.more = o.again ? 0 : ks.length;
     if (o.again) return o;
     seen.add(key);
-    if (path.length && S.dFold.has(o.fold)) return o;
+    if (path.length && DT().fold.has(o.fold)) return o;
     o.kids = ks.map(e => walk(e.key, [...path, key], e.kind));
     return o;
   };
-  return walk(S.dep.root, [], '');
+  return walk(DT().dep.root, [], '');
 }
 function depLayout(tree) {                                       // rows: a leaf takes one, a parent sits in the middle
   let row = 0, depth = 0; const all = [];
@@ -830,11 +925,11 @@ function depCard(o, x, y) {
   return `<div class="dn k-${n.cat} ${root ? 'root' : ''}" style="left:${x}px;top:${y}px" data-dn="${esc(n.key)}">
     <a ${n.url ? `href="${esc(n.url)}" target="_blank" rel="noopener"` : ''}>${body}</a>${
     o.cyc ? '<span class="again cyc">↺ 循環</span>' : o.again ? '<span class="again">↑ 重複</span>' : ''}${
-    !root && o.more ? `<button data-dfold="${esc(o.fold)}" aria-label="展開或收合">${S.dFold.has(o.fold) ? '+' + o.more : '−'}</button>` : ''}${
+    !root && o.more ? `<button data-dfold="${esc(o.fold)}" aria-label="展開或收合">${DT().fold.has(o.fold) ? '+' + o.more : '−'}</button>` : ''}${
     !root && n.type !== 'Wiki' ? `<button data-droot="${esc(n.key)}" title="以此為根" aria-label="以 ${esc(n.key)} 為根">◎</button>` : ''}</div>`;
 }
 function depBody() {
-  const g = S.dep, byKey = new Map(g.nodes.map(n => [n.key, n])), up = new Map(), down = new Map();
+  const g = DT().dep, byKey = new Map(g.nodes.map(n => [n.key, n])), up = new Map(), down = new Map();
   const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
   for (const e of g.edges) { push(up, e.to, {key: e.from, kind: e.kind}); push(down, e.from, {key: e.to, kind: e.kind}); }
   const L = depLayout(depSide('u', byKey, up)), R = depLayout(depSide('d', byKey, down));
@@ -861,25 +956,26 @@ function depBody() {
 }
 // The blockers of the root, found from the edges so that folding does not change the count.
 function depBlockers() {
-  const byKey = new Map(S.dep.nodes.map(n => [n.key, n])), seen = new Set([S.dep.root]), todo = [S.dep.root];
-  while (todo.length) { const k = todo.pop(); for (const e of S.dep.edges) if (e.to === k && !seen.has(e.from)) { seen.add(e.from); todo.push(e.from); } }
-  seen.delete(S.dep.root);
+  const g = DT().dep, byKey = new Map(g.nodes.map(n => [n.key, n])), seen = new Set([g.root]), todo = [g.root];
+  while (todo.length) { const k = todo.pop(); for (const e of g.edges) if (e.to === k && !seen.has(e.from)) { seen.add(e.from); todo.push(e.from); } }
+  seen.delete(g.root);
   return [...seen].map(k => byKey.get(k));
 }
 function depStamp() {
   const el = $('#dstamp'); if (!el) return;
-  const t = S.dAt ? S.dAt.toLocaleTimeString('zh-TW') : '';
-  el.className = S.dErr ? 'late' : 'muted';
-  el.textContent = S.dErr ? `⚠ 更新失敗：${S.dErr}${t ? `（顯示 ${t} 的資料）` : ''}` : t ? `每 ${DEP_EVERY / 1000} 秒自動更新 · ${t}` : '';
+  const d = DT(), t = d.at ? d.at.toLocaleTimeString('zh-TW') : '';
+  el.className = d.err ? 'late' : 'muted';
+  el.textContent = d.err ? `⚠ 更新失敗：${d.err}${t ? `（顯示 ${t} 的資料）` : ''}` : t ? `每 ${DEP_EVERY / 1000} 秒自動更新 · ${t}` : '';
 }
 function drawDeps() {                                            // only the tree: the toolbar may hold half-typed input
   const box = $('#dbox'); if (!box) return;
   depStamp();
-  if (!S.dep) { box.innerHTML = S.dErr ? `<div class="panel empty">讀取失敗</div>` : `<div class="panel loading">LOADING DEPENDENCIES</div>`; return; }
+  const T = DT();
+  if (!T.dep) { box.innerHTML = T.err ? `<div class="panel empty">讀取失敗</div>` : `<div class="panel loading">LOADING DEPENDENCIES</div>`; return; }
   const old = $('#dp'), b = depBody(), bl = depBlockers(), open = bl.filter(depOpen).length;
-  const at = old ? [old.scrollLeft - old.dataset.x, old.scrollTop - old.dataset.y] : null;
-  box.innerHTML = `<div class="bar-row"><span>${open ? `<b style="color:var(--s-over)">${open} 個未完成的項目擋住 ${esc(S.dep.root)}</b>` : `<b>沒有未完成的項目擋住 ${esc(S.dep.root)}</b>`}<span class="muted">（上游共 ${bl.length} 個）</span></span>
-      ${S.dep.truncated ? `<span class="late">⚠ 項目太多，只顯示前 ${S.dep.nodes.length} 個</span>` : ''}</div>
+  const at = old ? [old.scrollLeft - old.dataset.x, old.scrollTop - old.dataset.y] : T.scroll;   // or where this tab was left
+  box.innerHTML = `<div class="bar-row"><span>${open ? `<b style="color:var(--s-over)">${open} 個未完成的項目擋住 ${esc(T.dep.root)}</b>` : `<b>沒有未完成的項目擋住 ${esc(T.dep.root)}</b>`}<span class="muted">（上游共 ${bl.length} 個）</span></span>
+      ${T.dep.truncated ? `<span class="late">⚠ 項目太多，只顯示前 ${T.dep.nodes.length} 個</span>` : ''}</div>
     <div class="panel dp" id="dp" data-x="${b.x}" data-y="${b.y}">${b.html}</div>`;
   const dp = $('#dp');
   dp.scrollLeft = at ? b.x + at[0] : b.x - (dp.clientWidth - 250) / 2;       // the root stays where it was on screen
@@ -887,14 +983,15 @@ function drawDeps() {                                            // only the tre
 }
 function viewDeps() {
   const line = (cls, t) => `<span><svg width="30" height="8" class="dp" style="min-height:0;overflow:visible"><path class="e ${cls}" d="M0 4H30"/></svg>${t}</span>`;
-  return `<div class="bar-row"><button class="btn" id="dBack" ${S.dHist.length ? '' : 'disabled'}>← 上一個</button>
-      <input class="search" id="dRoot" placeholder="#work item 或 !PR，按 Enter" value="${esc(S.dRoot)}" aria-label="根項目">
+  const t = DT();
+  return `${dTabsHtml()}<div class="bar-row"><button class="btn" id="dBack" ${t.hist.length ? '' : 'disabled'}>← 上一個</button>
+      <input class="search" id="dRoot" placeholder="#work item 或 !PR，按 Enter" value="${esc(t.root)}" aria-label="根項目">
       <label class="chk"><input type="checkbox" id="dOpen" ${S.dOpen ? 'checked' : ''}>隱藏已結束的項目（連同其分支）</label>
       <span class="sp"></span><span id="dstamp" class="muted" style="font-size:12.5px"></span>
-      <button class="btn" id="dRefresh" ${S.dRoot ? '' : 'disabled'} title="立即從 Azure DevOps 重新讀取這棵樹">↻ 立即更新</button></div>
+      <button class="btn" id="dRefresh" ${t.root ? '' : 'disabled'} title="立即從 Azure DevOps 重新讀取這棵樹">↻ 立即更新</button></div>
     <div class="legend" style="margin-bottom:8px">${DEP_CAT.map(([c, t]) => `<span><i class="sw k-${c}"></i>${t}</span>`).join('')}</div>
-    <div class="legend" style="margin-bottom:12px"><span>箭頭：先完成 → 等待中</span>${line('open', '還在擋')}${line('', '已不擋')}${line('', DEP_KIND.predecessor)}${line('child', DEP_KIND.child)}${line('pr', 'PR / 規格文件')}<span>◎ 以此為根</span></div>
-    <div id="dbox">${S.dRoot ? '' : '<div class="panel empty">輸入 work item 或 PR 編號，或在其他分頁點項目編號</div>'}</div>`;
+    <div class="legend" style="margin-bottom:12px"><span>箭頭：先完成 → 等待中</span>${line('open', '還在擋')}${line('', '已不擋')}${line('', DEP_KIND.predecessor)}${line('child', DEP_KIND.child)}${line('pr', 'PR / 規格文件')}<span>◎ 以此為根（⌘ / Ctrl 點：新分頁）</span></div>
+    <div id="dbox">${t.root ? '' : '<div class="panel empty">輸入 work item 或 PR 編號，或在其他分頁點項目編號</div>'}</div>`;
 }
 
 /* ── render & events ── */
@@ -907,7 +1004,7 @@ function render(resetScroll) {
   $('#c-pulls').textContent = S.pulls.list ? S.pulls.list.filter(r => r.group === 'todo').length : '';
   const focus = document.activeElement && document.activeElement.id === 'q' ? document.activeElement.selectionStart : null;
   $('#main').innerHTML = S.tab === 'gantt' ? viewGantt() : S.tab === 'epics' ? viewEpics() : S.tab === 'burn' ? viewBurndown() : S.tab === 'pulls' ? viewPulls() : S.tab === 'deps' ? viewDeps() : viewProgress();
-  if (S.tab === 'deps' && S.dRoot) drawDeps();
+  if (S.tab === 'deps' && DT().root) drawDeps();
   if (focus != null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
   const g2 = $('#gt');
   if (g2) { if (keep) { g2.scrollLeft = keep[0]; g2.scrollTop = keep[1]; } else scrollToday(); }
@@ -936,7 +1033,7 @@ document.addEventListener('change', e => {
   if (t.dataset.state) save(+t.dataset.state, {state: t.value}, t);
   else if (t.dataset.rem) { if (t.value !== '') save(+t.dataset.rem, {remaining: +t.value}, t); }
   else if (t.id === 'gClosed') { S.gClosed = t.checked; render(); }
-  else if (t.id === 'dOpen') { S.dOpen = t.checked; localStorage.setItem('ado.dOpen', t.checked ? '1' : '0'); if (S.dep) drawDeps(); }
+  else if (t.id === 'dOpen') { S.dOpen = t.checked; localStorage.setItem('ado.dOpen', t.checked ? '1' : '0'); if (DT().dep) drawDeps(); }
   else if (t.id === 'eMine') { S.eMine = t.checked; render(); }
   else if (t.id === 'bIter') { S.bIter = t.value; localStorage.setItem('ado.bIter', S.bIter); render(); }
 });
@@ -944,12 +1041,17 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.tar
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.dataset.rem) e.target.blur(); else if (e.target.id === 'dRoot') setDepRoot(e.target.value); });
 document.addEventListener('click', e => {
   if (e.target.closest('.st')) { if (e.target.closest('summary')) e.preventDefault(); return; }   // a state pill never toggles its epic
-  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],[data-droot],[data-dfold],#dBack,#dRefresh,#gFold,#gToday,#reload,#theme');
+  const t = e.target.closest('[data-tab],[data-type],[data-grp],[data-pgrp],[data-range],[data-bmode],[data-tw],[data-droot],[data-dopen],[data-dfold],[data-dclose],[data-dtab],#dAdd,#dBack,#dRefresh,#gFold,#gToday,#reload,#theme');
   if (!t) return;
-  if (t.dataset.tab) { S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); if (S.tab === 'deps') loadDeps(); }
-  else if (t.dataset.droot) { e.preventDefault(); setDepRoot(t.dataset.droot); }      // inside a <summary> it must not toggle the epic
-  else if (t.dataset.dfold) { const k = t.dataset.dfold; S.dFold.has(k) ? S.dFold.delete(k) : S.dFold.add(k); drawDeps(); }
-  else if (t.id === 'dBack') setDepRoot(S.dHist.pop(), true);
+  const fresh = e.metaKey || e.ctrlKey;                           // ⌘ / Ctrl-click: a new tab, as in a browser
+  if (t.dataset.tab) { if (S.tab === 'deps') dKeepScroll(); S.tab = t.dataset.tab; localStorage.setItem('ado.tab', S.tab); render(true); if (S.tab === 'deps') loadDeps(); }
+  else if (t.dataset.dopen) { e.preventDefault(); openDepTab(t.dataset.dopen, fresh); }  // inside a <summary> it must not toggle the epic
+  else if (t.dataset.droot) { e.preventDefault(); fresh ? openDepTab(t.dataset.droot, true) : setDepRoot(t.dataset.droot); }
+  else if (t.dataset.dclose) dTabClose(+t.dataset.dclose);
+  else if (t.dataset.dtab) { if (+t.dataset.dtab !== S.dCur) dTabGo(+t.dataset.dtab); }
+  else if (t.id === 'dAdd') dTabAdd();
+  else if (t.dataset.dfold) { const k = t.dataset.dfold, f = DT().fold; f.has(k) ? f.delete(k) : f.add(k); drawDeps(); }
+  else if (t.id === 'dBack') setDepRoot(DT().hist.pop(), true);
   else if (t.id === 'dRefresh') refreshDeps();
   else if (t.dataset.type) { S.types.has(t.dataset.type) ? S.types.delete(t.dataset.type) : S.types.add(t.dataset.type); render(); }
   else if (t.dataset.grp) { const k = t.dataset.grp; S.collapsedGrp.has(k) ? S.collapsedGrp.delete(k) : S.collapsedGrp.add(k); render(); }
@@ -968,6 +1070,39 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.epic) localStorage.setItem('ado.epic.' + d.dataset.epic, d.open ? '1' : '0'); }, true);
 
+/* dependency tabs: double-click renames, middle-click closes, drag reorders */
+document.addEventListener('dblclick', e => {
+  const t = e.target.closest('[data-dtab]'); if (t && !e.target.closest('[data-dclose],input')) dTabRename(+t.dataset.dtab);
+  else if (e.target.id === 'dtabs') dTabAdd();                   // the empty strip, as in a browser
+});
+document.addEventListener('auxclick', e => {
+  if (e.button !== 1) return;
+  const t = e.target.closest('[data-dtab]'), n = e.target.closest('[data-dopen],[data-droot]');
+  if (t) { e.preventDefault(); dTabClose(+t.dataset.dtab); }
+  else if (n) { e.preventDefault(); openDepTab(n.dataset.dopen || n.dataset.droot, true); }
+});
+let dDrag = 0;
+const dOverClear = () => document.querySelectorAll('.dt.over-l,.dt.over-r').forEach(x => x.classList.remove('over-l', 'over-r'));
+document.addEventListener('dragstart', e => {
+  const t = e.target.closest?.('[data-dtab]'); if (!t) return;
+  dDrag = +t.dataset.dtab; t.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title);
+});
+document.addEventListener('dragover', e => {
+  const t = dDrag && e.target.closest?.('[data-dtab]'); if (!t) return;
+  e.preventDefault(); dOverClear();
+  const r = t.getBoundingClientRect(); t.classList.add(e.clientX < r.left + r.width / 2 ? 'over-l' : 'over-r');
+});
+document.addEventListener('drop', e => {
+  const t = dDrag && e.target.closest?.('[data-dtab]'); if (!t) return;
+  e.preventDefault();
+  if (+t.dataset.dtab === dDrag) return;
+  const after = t.classList.contains('over-r'), from = S.dTabs.findIndex(x => x.id === dDrag);
+  const [moved] = S.dTabs.splice(from, 1);
+  S.dTabs.splice(S.dTabs.findIndex(x => x.id === +t.dataset.dtab) + (after ? 1 : 0), 0, moved);
+  dTabsSave();
+});
+document.addEventListener('dragend', () => { if (!dDrag) return; dDrag = 0; dOverClear(); drawDTabs(); });
+
 /* tooltip */
 const tip = $('#tip');
 document.addEventListener('mousemove', e => {
@@ -975,7 +1110,7 @@ document.addEventListener('mousemove', e => {
   if (!b) { tip.style.display = 'none'; return; }
   if (b.dataset.tip) { const [h, ...rest] = b.dataset.tip.split('｜'); tip.innerHTML = `<b>${esc(h)}</b>${esc(rest.join(' · '))}`; }
   else if (b.dataset.dn) {
-    const n = S.dep?.nodes.find(x => x.key === b.dataset.dn);
+    const n = DT().dep?.nodes.find(x => x.key === b.dataset.dn);
     if (!n) { tip.style.display = 'none'; return; }
     const row = (k, v) => v ? `<tr><td>${k}</td><td>${esc(v)}</td></tr>` : '';
     tip.innerHTML = `<b>${esc(depIdent(n))} ${esc(n.title)}</b><table>${row('類型', n.type)}${row('狀態', depState(n))}${row(n.key[0] === '!' ? '作者' : '指派', n.assignee)}</table>`;
