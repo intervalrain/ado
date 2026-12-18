@@ -11,6 +11,7 @@ import (
 var (
 	pipelineDefID int
 	pipelineTop   int
+	pipelineRun   string
 )
 
 var pipelineCmd = &cobra.Command{
@@ -18,15 +19,18 @@ var pipelineCmd = &cobra.Command{
 	Short: "List pipeline definitions and their latest builds",
 	Long: `Without flags: list all pipeline definitions with their latest build status.
 With -i: show recent builds for a specific pipeline definition.
+With -i and --run: queue a run of that pipeline on a branch (its parameter defaults apply).
 
 Examples:
   ado pipeline
   ado pipeline -i 42
-  ado pipeline -i 42 -t 10`,
+  ado pipeline -i 42 -t 10
+  ado pipeline -i 42 --run release/v1.3.0`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		req := &pipeline.ListPipelinesRequest{
 			DefinitionID: pipelineDefID,
 			Top:          pipelineTop,
+			RunBranch:    pipelineRun,
 		}
 		return mediator.Send(context.Background(), req, os.Stdout)
 	},
@@ -35,5 +39,6 @@ Examples:
 func init() {
 	pipelineCmd.Flags().IntVarP(&pipelineDefID, "id", "i", 0, "pipeline definition ID (show recent builds)")
 	pipelineCmd.Flags().IntVarP(&pipelineTop, "top", "t", 5, "number of recent builds to show (used with -i)")
+	pipelineCmd.Flags().StringVar(&pipelineRun, "run", "", "queue a run on this branch or ref (needs -i)")
 	rootCmd.AddCommand(pipelineCmd)
 }

@@ -44,7 +44,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado pr --comment <pr>` | Open a comment thread, reply in one, or resolve it | `--comment <pr>`, `-d/--desc <markdown>` (`@<Display.Name>` tags a person), `--thread <id>` (reply), `--resolve` (set the thread to fixed) |
 | `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
 | `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
-| `ado pipeline` | List pipelines with their latest build, or one pipeline's builds | `-i/--id <definition id>`, `-t/--top 5` |
+| `ado pipeline` | List pipelines with their latest build, or one pipeline's builds; queue a run on a branch | `-i/--id <definition id>`, `-t/--top 5`, `--run <branch>` |
 | `ado commits` | Preview the git commits `ado summary` would collect | `-d/--days 7`, `-r/--repos a,b`, `-a/--author a,b`, `--raw` |
 | `ado summary` | Generate a weekly report from commits and work items via the LLM | `-d/--days 7`, `-r/--repos a,b`, `-t/--template <file>` |
 | `ado model add <name> <provider> <model>` | Add an LLM profile (claude, openai, gemini, ollama) | `--api-key`, `--base-url` (ollama), `-d/--description`, `--max-tokens 4096` |
@@ -403,12 +403,16 @@ ado pipeline -i 42
 
 # 顯示最近 10 筆
 ado pipeline -i 42 -t 10
+
+# 在 release/v1.3.0 上觸發一次 run（使用 pipeline 的預設參數）
+ado pipeline -i 42 --run release/v1.3.0
 ```
 
 | 旗標 | 說明 | 預設值 |
 |------|------|--------|
 | `-i, --id` | Pipeline definition ID（顯示其最近 builds） | |
 | `-t, --top` | 顯示的 build 數量（搭配 `-i`） | 5 |
+| `--run` | 在此分支或 ref 觸發一次 run（需搭配 `-i`） | |
 
 #### `ado commits` — 預覽 summary 會收集到的 commits
 
@@ -917,12 +921,16 @@ ado pipeline -i 42
 
 # Show the 10 most recent builds
 ado pipeline -i 42 -t 10
+
+# Queue a run on release/v1.3.0 (the pipeline's parameter defaults apply)
+ado pipeline -i 42 --run release/v1.3.0
 ```
 
 | Flag | Description | Default |
 |------|-------------|---------|
 | `-i, --id` | Pipeline definition ID (show its recent builds) | |
 | `-t, --top` | Number of recent builds to show (with `-i`) | 5 |
+| `--run` | Queue a run on this branch or ref (needs `-i`) | |
 
 #### `ado commits` — Preview commits collected for summary
 

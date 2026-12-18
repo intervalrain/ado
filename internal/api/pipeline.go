@@ -302,3 +302,30 @@ func mapBuild(dto buildDTO) Build {
 		WebURL:         dto.Links.Web.Href,
 	}
 }
+
+// PipelineRun is a queued run of a pipeline.
+type PipelineRun struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+// RunPipeline queues a run of pipeline definitionID on branch (a short branch name or
+// a full ref). Only the branch is sent, so the pipeline's parameter defaults apply.
+func (c *Client) RunPipeline(definitionID int, branch string) (*PipelineRun, error) {
+	branch = strings.TrimSpace(branch)
+	if branch == "" {
+		return nil, fmt.Errorf("run pipeline %d: a branch is required", definitionID)
+	}
+	ref := branch
+	if !strings.HasPrefix(ref, "refs/") {
+		ref = "refs/heads/" + ref
+	}
+	url := fmt.Sprintf("%s/%s/_apis/pipelines/%d/runs?api-version=7.1", c.BaseURL(), c.Project(), definitionID)
+	body := map[string]any{"resources": map[string]any{"repositories": map[string]any{"self": map[string]any{"refName": ref}}}}
+	var run PipelineRun
+	if err := c.post(url, body, &run); err != nil {
+		return nil, fmt.Errorf("run pipeline %d on %s: %w", definitionID, ref, err)
+	}
+	return &run, nil
+}

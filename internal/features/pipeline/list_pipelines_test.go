@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -27,5 +28,13 @@ func TestBuildRow_ShowsWhenTheBuildFinished(t *testing.T) {
 	}
 	if running := buildRow(api.Build{ID: 2, Status: "inProgress"}); running.finished != "-" {
 		t.Errorf("running = %+v", running)
+	}
+}
+
+func TestHandle_RunWithoutADefinitionIsRefusedBeforeAnyCall(t *testing.T) {
+	h := &ListPipelinesHandler{} // no client: a call would panic
+	err := h.Handle(nil, &ListPipelinesRequest{RunBranch: "release/v1.3.0"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "-i") {
+		t.Errorf("err = %v", err)
 	}
 }

@@ -15,8 +15,9 @@ import (
 const ListRequestName = "ListPipelines"
 
 type ListPipelinesRequest struct {
-	DefinitionID int // 0 means list all definitions with latest build
-	Top          int // number of recent builds to show (used with DefinitionID)
+	DefinitionID int    // 0 means list all definitions with latest build
+	Top          int    // number of recent builds to show (used with DefinitionID)
+	RunBranch    string // with DefinitionID: queue a run on this branch
 }
 
 func (r *ListPipelinesRequest) RequestName() string { return ListRequestName }
@@ -76,6 +77,17 @@ func definitionRow(def api.PipelineDefinition, latest *api.Build) pipelineRow {
 func (h *ListPipelinesHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
 	r := req.(*ListPipelinesRequest)
 
+	if strings.TrimSpace(r.RunBranch) != "" {
+		if r.DefinitionID <= 0 {
+			return fmt.Errorf("--run needs the pipeline definition: -i <id>")
+		}
+		run, err := h.client.RunPipeline(r.DefinitionID, r.RunBranch)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(w, "Queued run #%d %s (%s) of definition %d\n", run.ID, run.Name, run.State, r.DefinitionID)
+		return nil
+	}
 	if r.DefinitionID > 0 {
 		return h.showBuilds(w, r.DefinitionID, r.Top)
 	}
