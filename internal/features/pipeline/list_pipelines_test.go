@@ -38,3 +38,16 @@ func TestHandle_RunWithoutADefinitionIsRefusedBeforeAnyCall(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestWriteFailures_ShowsEachFailedRecordAndItsErrors(t *testing.T) {
+	var b strings.Builder
+	writeFailures(&b, 40136, []api.BuildFailure{{Type: "Stage", Name: "Deploy"}, {Type: "Task", Name: "helm", Errors: []string{"timed out"}}})
+	if out := b.String(); !strings.Contains(out, "Failed in build #40136") || !strings.Contains(out, "Deploy") || !strings.Contains(out, "! timed out") {
+		t.Errorf("out = %q", out)
+	}
+	b.Reset()
+	writeFailures(&b, 1, nil)
+	if !strings.Contains(b.String(), "no failed") {
+		t.Errorf("out = %q", b.String())
+	}
+}

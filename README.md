@@ -44,7 +44,7 @@ Every command and flag at a glance; details per command below ([繁體中文](#c
 | `ado pr --comment <pr>` | Open a comment thread, reply in one, or resolve it | `--comment <pr>`, `-d/--desc <markdown>` (`@<Display.Name>` tags a person), `--thread <id>` (reply), `--resolve` (set the thread to fixed) |
 | `ado pr --vote <pr>` | Cast your vote on a PR | `--vote <pr>`, `--as approve/suggest/wait/reject/reset`, `-d/--desc` (comment first) |
 | `ado pr --abandon <pr>` | Abandon an active PR | `--abandon <pr>` |
-| `ado pipeline` | List pipelines with their latest build, or one pipeline's builds; queue a run on a branch | `-i/--id <definition id>`, `-t/--top 5`, `--run <branch>` |
+| `ado pipeline` | List pipelines with their latest build, or one pipeline's builds; queue a run on a branch | `-i/--id <definition id>`, `-t/--top 5`, `--run <branch>`, `--failures <build>` |
 | `ado commits` | Preview the git commits `ado summary` would collect | `-d/--days 7`, `-r/--repos a,b`, `-a/--author a,b`, `--raw` |
 | `ado summary` | Generate a weekly report from commits and work items via the LLM | `-d/--days 7`, `-r/--repos a,b`, `-t/--template <file>` |
 | `ado model add <name> <provider> <model>` | Add an LLM profile (claude, openai, gemini, ollama) | `--api-key`, `--base-url` (ollama), `-d/--description`, `--max-tokens 4096` |
@@ -413,6 +413,7 @@ ado pipeline -i 42 --run release/v1.3.0
 | `-i, --id` | Pipeline definition ID（顯示其最近 builds） | |
 | `-t, --top` | 顯示的 build 數量（搭配 `-i`） | 5 |
 | `--run` | 在此分支或 ref 觸發一次 run（需搭配 `-i`） | |
+| `--failures` | 列出該 build 失敗的 stage、job、task 與錯誤訊息 | |
 
 #### `ado commits` — 預覽 summary 會收集到的 commits
 
@@ -931,6 +932,7 @@ ado pipeline -i 42 --run release/v1.3.0
 | `-i, --id` | Pipeline definition ID (show its recent builds) | |
 | `-t, --top` | Number of recent builds to show (with `-i`) | 5 |
 | `--run` | Queue a run on this branch or ref (needs `-i`) | |
+| `--failures` | Show the failed stages, jobs and tasks of a build and their errors | |
 
 #### `ado commits` — Preview commits collected for summary
 

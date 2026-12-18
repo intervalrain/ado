@@ -18,6 +18,7 @@ type ListPipelinesRequest struct {
 	DefinitionID int    // 0 means list all definitions with latest build
 	Top          int    // number of recent builds to show (used with DefinitionID)
 	RunBranch    string // with DefinitionID: queue a run on this branch
+	FailuresOf   int    // a build number: show its failed records
 }
 
 func (r *ListPipelinesRequest) RequestName() string { return ListRequestName }
@@ -77,6 +78,14 @@ func definitionRow(def api.PipelineDefinition, latest *api.Build) pipelineRow {
 func (h *ListPipelinesHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
 	r := req.(*ListPipelinesRequest)
 
+	if r.FailuresOf > 0 {
+		failures, err := h.client.GetBuildFailures(r.FailuresOf)
+		if err != nil {
+			return err
+		}
+		writeFailures(w, r.FailuresOf, failures)
+		return nil
+	}
 	if strings.TrimSpace(r.RunBranch) != "" {
 		if r.DefinitionID <= 0 {
 			return fmt.Errorf("--run needs the pipeline definition: -i <id>")
@@ -215,4 +224,18 @@ func printPipelineRow(w io.Writer, widths []int, r pipelineRow) {
 		fmt.Fprint(w, util.PadRight(c, widths[i]))
 	}
 	fmt.Fprint(w, "\n")
+}
+
+func writeFailures(w io.Writer, buildID int, failures []api.BuildFailure) {
+	if len(failures) == 0 {
+		fmt.Fprintf(w, "Build #%d has no failed stage, job or task.\n", buildID)
+		return
+	}
+	fmt.Fprintf(w, "Failed in build #%d:\n", buildID)
+	for _, f := range failures {
+		fmt.Fprintf(w, "  %-8s %s\n", f.Type, f.Name)
+		for _, e := range f.Errors {
+			fmt.Fprintf(w, "           ! %s\n", e)
+		}
+	}
 }

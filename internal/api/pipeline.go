@@ -74,11 +74,25 @@ type timelineResponse struct {
 }
 
 type timelineRecord struct {
-	Type   string `json:"type"`
-	Name   string `json:"name"`
-	Order  int    `json:"order"`
-	State  string `json:"state"`
-	Result string `json:"result"`
+	ID       string          `json:"id"`
+	ParentID string          `json:"parentId"`
+	Type     string          `json:"type"`
+	Name     string          `json:"name"`
+	Order    int             `json:"order"`
+	State    string          `json:"state"`
+	Result   string          `json:"result"`
+	Issues   []timelineIssue `json:"issues"`
+}
+
+type timelineIssue struct {
+	Type    string `json:"type"`
+	Message string `json:"message"`
+}
+
+// BuildFailure is a failed stage, job or task of a build, with its error messages.
+type BuildFailure struct {
+	Type, Name string
+	Errors     []string
 }
 
 // StatusLabel returns a human-readable label for the build status.
@@ -328,4 +342,38 @@ func (c *Client) RunPipeline(definitionID int, branch string) (*PipelineRun, err
 		return nil, fmt.Errorf("run pipeline %d on %s: %w", definitionID, ref, err)
 	}
 	return &run, nil
+}
+
+// GetBuildFailures returns the failed records of a build's timeline, each stage
+// followed by its jobs and each job by its tasks, in their order.
+func (c *Client) GetBuildFailures(buildID int) ([]BuildFailure, error) {
+	url := fmt.Sprintf("%s/%s/_apis/build/builds/%d/timeline?api-version=7.1", c.BaseURL(), c.Project(), buildID)
+	var result timelineResponse
+	if err := c.get(url, &result); err != nil {
+		return nil, fmt.Errorf("get build timeline: %w", err)
+	}
+	children := map[string][]timelineRecord{}
+	for _, r := range result.Records {
+		if strings.EqualFold(r.Result, "failed") {
+			children[r.ParentID] = append(children[r.ParentID], r)
+		}
+	}
+	var out []BuildFailure
+	var walk func(parent string)
+	walk = func(parent string) {
+		recs := children[parent]
+		sort.SliceStable(recs, func(i, j int) bool { return recs[i].Order < recs[j].Order })
+		for _, r := range recs {
+			f := BuildFailure{Type: r.Type, Name: r.Name}
+			for _, is := range r.Issues {
+				if strings.EqualFold(is.Type, "error") {
+					f.Errors = append(f.Errors, is.Message)
+				}
+			}
+			out = append(out, f)
+			walk(r.ID)
+		}
+	}
+	walk("")
+	return out, nil
 }
