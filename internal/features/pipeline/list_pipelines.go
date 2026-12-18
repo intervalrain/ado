@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/rainhu/ado/internal/api"
@@ -29,11 +30,47 @@ func NewListPipelinesHandler(client *api.Client) *ListPipelinesHandler {
 }
 
 type pipelineRow struct {
-	pipeline, build, branch, status, result, duration, triggeredBy, stages string
+	id, pipeline, build, branch, status, result, duration, finished, triggeredBy, stages string
 }
 
+var headerRow = pipelineRow{"ID", "Pipeline", "Build", "Branch", "Status", "Result", "Duration", "Finished", "Triggered By", "Stages"}
+
 func (r pipelineRow) columns() []string {
-	return []string{r.pipeline, r.build, r.branch, r.status, r.result, r.duration, r.triggeredBy, r.stages}
+	return []string{r.id, r.pipeline, r.build, r.branch, r.status, r.result, r.duration, r.finished, r.triggeredBy, r.stages}
+}
+
+// finishedLabel is the build's finish time in UTC, "-" while it runs.
+func finishedLabel(b api.Build) string {
+	if b.FinishTime == nil {
+		return "-"
+	}
+	return b.FinishTime.UTC().Format("2006-01-02 15:04Z")
+}
+
+// buildRow describes one build; id is its definition, the value `ado pipeline -i` takes.
+func buildRow(b api.Build) pipelineRow {
+	return pipelineRow{
+		id:          strconv.Itoa(b.DefinitionID),
+		pipeline:    b.DefinitionName,
+		build:       fmt.Sprintf("#%d", b.ID),
+		branch:      b.BranchName(),
+		status:      b.StatusLabel(),
+		result:      fmt.Sprintf("%s %s", b.ResultIcon(), b.ResultLabel()),
+		duration:    b.Duration(),
+		finished:    finishedLabel(b),
+		triggeredBy: b.RequestedBy,
+		stages:      b.StagesLabel(),
+	}
+}
+
+// definitionRow describes a definition by its latest build, or by dashes when it has none.
+func definitionRow(def api.PipelineDefinition, latest *api.Build) pipelineRow {
+	if latest == nil {
+		return pipelineRow{strconv.Itoa(def.ID), def.Name, "-", "-", "-", "-", "-", "-", "-", "-"}
+	}
+	row := buildRow(*latest)
+	row.id, row.pipeline = strconv.Itoa(def.ID), def.Name
+	return row
 }
 
 func (h *ListPipelinesHandler) Handle(ctx context.Context, req cqrs.Request, w io.Writer) error {
@@ -78,29 +115,13 @@ func (h *ListPipelinesHandler) showDefinitions(w io.Writer) error {
 
 	fmt.Fprintf(w, "Found %d pipeline(s):\n\n", len(defs))
 
-	headers := pipelineRow{"Pipeline", "Build", "Branch", "Status", "Result", "Duration", "Triggered By", "Stages"}
-	rows := []pipelineRow{headers}
-
+	rows := []pipelineRow{headerRow}
 	for _, def := range defs {
-		row := pipelineRow{pipeline: def.Name}
-		if b, ok := latest[def.ID]; ok {
-			row.build = fmt.Sprintf("#%d", b.ID)
-			row.branch = b.BranchName()
-			row.status = b.StatusLabel()
-			row.result = fmt.Sprintf("%s %s", b.ResultIcon(), b.ResultLabel())
-			row.duration = b.Duration()
-			row.triggeredBy = b.RequestedBy
-			row.stages = b.StagesLabel()
-		} else {
-			row.build = "-"
-			row.branch = "-"
-			row.status = "-"
-			row.result = "-"
-			row.duration = "-"
-			row.triggeredBy = "-"
-			row.stages = "-"
+		var b *api.Build
+		if lb, ok := latest[def.ID]; ok {
+			b = &lb
 		}
-		rows = append(rows, row)
+		rows = append(rows, definitionRow(def, b))
 	}
 
 	printTable(w, rows)
@@ -123,9 +144,7 @@ func (h *ListPipelinesHandler) showBuilds(w io.Writer, definitionID int, top int
 
 	fmt.Fprintf(w, "Recent builds for %s (definition %d):\n\n", builds[0].DefinitionName, definitionID)
 
-	headers := pipelineRow{"Pipeline", "Build", "Branch", "Status", "Result", "Duration", "Triggered By", "Stages"}
-	rows := []pipelineRow{headers}
-
+	rows := []pipelineRow{headerRow}
 	for _, b := range builds {
 		// Fetch stage progress for running builds
 		if strings.EqualFold(b.Status, "inProgress") {
@@ -133,16 +152,10 @@ func (h *ListPipelinesHandler) showBuilds(w io.Writer, definitionID int, top int
 				b.Stages = sp
 			}
 		}
-		rows = append(rows, pipelineRow{
-			pipeline:    b.DefinitionName,
-			build:       fmt.Sprintf("#%d", b.ID),
-			branch:      b.BranchName(),
-			status:      b.StatusLabel(),
-			result:      fmt.Sprintf("%s %s", b.ResultIcon(), b.ResultLabel()),
-			duration:    b.Duration(),
-			triggeredBy: b.RequestedBy,
-			stages:      b.StagesLabel(),
-		})
+		if b.DefinitionID == 0 {
+			b.DefinitionID = definitionID
+		}
+		rows = append(rows, buildRow(b))
 	}
 
 	printTable(w, rows)
@@ -150,7 +163,7 @@ func (h *ListPipelinesHandler) showBuilds(w io.Writer, definitionID int, top int
 }
 
 func printTable(w io.Writer, rows []pipelineRow) {
-	colCount := 8
+	colCount := len(headerRow.columns())
 	widths := make([]int, colCount)
 	for _, r := range rows {
 		for i, c := range r.columns() {
